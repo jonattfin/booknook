@@ -2,13 +2,26 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.AddServiceDefaults();
 
+builder.Services.AddSingleton<BookNookStore>();
+builder.Services.AddCors(options =>
+{
+    options.AddDefaultPolicy(policy =>
+        policy.AllowAnyOrigin()
+            .AllowAnyHeader()
+            .AllowAnyMethod());
+});
+
 builder.Services
     .AddGraphQLServer()
     .AddQueryType<Query>()
-    .AddTypeExtension<MemberQueries>();
+    .AddTypeExtension<MemberQueries>()
+    .AddTypeExtension<CatalogQueries>()
+    .AddTypeExtension<OperationsQueries>()
+    .AddMutationType<Mutation>();
 
 var app = builder.Build();
 
+app.UseCors();
 app.MapGraphQL();
 app.MapDefaultEndpoints();
 
@@ -18,15 +31,3 @@ public sealed class Query
 {
     public string Health() => "BookNook API is healthy";
 }
-
-public sealed class MemberQueries
-{
-    [GraphQLName("me")]
-    public Member Me() =>
-        new("not-authenticated", "Development Member", "member");
-}
-
-public sealed record Member(
-    string Id,
-    string DisplayName,
-    string Role);
