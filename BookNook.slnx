@@ -1,0 +1,12 @@
+<Solution>
+  <Project Path="src/BookNook.Api/BookNook.Api.csproj" />
+  <Project Path="src/BookNook.AppHost/BookNook.AppHost.csproj" />
+  <Project Path="src/BookNook.Application/BookNook.Application.csproj" />
+  <Project Path="src/BookNook.Contracts/BookNook.Contracts.csproj" />
+  <Project Path="src/BookNook.Domain/BookNook.Domain.csproj" />
+  <Project Path="src/BookNook.Infrastructure/BookNook.Infrastructure.csproj" />
+  <Project Path="src/BookNook.ServiceDefaults/BookNook.ServiceDefaults.csproj" />
+  <Project Path="tests/BookNook.Api.Tests/BookNook.Api.Tests.csproj" />
+  <Project Path="tests/BookNook.Domain.Tests/BookNook.Domain.Tests.csproj" />
+  <Project Path="tests/BookNook.Integration.Tests/BookNook.Integration.Tests.csproj" />
+</Solution>

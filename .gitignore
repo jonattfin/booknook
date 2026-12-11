@@ -1,0 +1,16 @@
+.vs/
+.vscode/
+.idea/
+*.suo
+*.user
+*.userosscache
+bin/
+obj/
+node_modules/
+.next/
+coverage/
+playwright-report/
+test-results/
+.env
+.env.local
+*.log
