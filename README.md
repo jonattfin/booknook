@@ -17,6 +17,9 @@ coordinating reservations and custody transfers, and operating exchange hubs.
 See [architecture.md](./architecture.md) and [project-idea.md](./project-idea.md)
 for the product scope and implementation design.
 
+See [frontend-spec.md](./frontend-spec.md) for the frontend-only MVP route,
+component, mock-data, and implementation specification.
+
 ## Local development
 
 Prerequisites:
