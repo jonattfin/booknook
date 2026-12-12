@@ -29,6 +29,24 @@ public sealed class BookNookStore
     public IReadOnlyList<Member> GetMembers(CancellationToken ct = default) =>
         Execute(ct, () => _unitOfWork.Members.Query().Select(MapMember).ToList());
 
+    public MemberPage GetMembers(MembersInput? input, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        input ??= new MembersInput();
+        var limit = Math.Clamp(input.Limit, 1, 100);
+        var offset = Math.Max(0, input.Offset);
+        var members = _unitOfWork.Members.Query().OrderBy(x => x.Id).ToList();
+        var items = members.Skip(offset).Take(limit).Select(MapMember).ToList();
+        return new MemberPage(items, members.Count, limit, offset, offset + items.Count < members.Count);
+    }
+
+    public Member? GetMember(string id, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        var member = _unitOfWork.Members.Query().FirstOrDefault(x => x.Id == id);
+        return member is null ? null : MapMember(member);
+    }
+
     public IReadOnlyList<Notification> GetNotifications(CancellationToken ct = default) =>
         Execute(ct, () => _unitOfWork.Notifications.Query().Select(MapNotification).ToList());
 
@@ -37,9 +55,12 @@ public sealed class BookNookStore
 
     public BookTitle? GetTitle(string id, CancellationToken ct = default)
     {
-        ct.ThrowIfCancellationRequested();
-        var entity = _unitOfWork.Titles.Query().FirstOrDefault(x => x.Id == id);
-        return entity is null ? null : MapTitle(entity);
+        lock (_sync)
+        {
+            ct.ThrowIfCancellationRequested();
+            var entity = _unitOfWork.Titles.Query().FirstOrDefault(x => x.Id == id);
+            return entity is null ? null : MapTitle(entity);
+        }
     }
 
     public Listing? GetListing(string id, CancellationToken ct = default)
@@ -51,12 +72,14 @@ public sealed class BookNookStore
 
     public ListingSearchPage SearchListings(SearchListingsInput? input, CancellationToken ct = default)
     {
-        ct.ThrowIfCancellationRequested();
-        input ??= new SearchListingsInput();
-        var query = input.Query?.Trim();
-        var result = _unitOfWork.Listings.Query()
-            .Where(x => x.Status == "Active")
-            .AsEnumerable();
+        lock (_sync)
+        {
+            ct.ThrowIfCancellationRequested();
+            input ??= new SearchListingsInput();
+            var query = input.Query?.Trim();
+            var result = _unitOfWork.Listings.Query()
+                .Where(x => x.Status == "Active")
+                .AsEnumerable();
 
         if (!string.IsNullOrWhiteSpace(query))
             result = result.Where(x =>
@@ -87,16 +110,30 @@ public sealed class BookNookStore
             _ => result.OrderByDescending(x => x.ImageCount).ThenBy(x => x.PriceMinor)
         };
 
-        var ordered = result.ToList();
-        var limit = Math.Clamp(input.Limit, 1, 100);
-        var offset = Math.Max(0, input.Offset);
-        var items = ordered.Skip(offset).Take(limit).Select(MapListing).ToList();
-        return new ListingSearchPage(items, ordered.Count, limit, offset, offset + items.Count < ordered.Count);
+            var ordered = result.ToList();
+            var limit = Math.Clamp(input.Limit, 1, 100);
+            var offset = Math.Max(0, input.Offset);
+            var items = ordered.Skip(offset).Take(limit).Select(MapListing).ToList();
+            return new ListingSearchPage(items, ordered.Count, limit, offset, offset + items.Count < ordered.Count);
+        }
     }
 
     public IReadOnlyList<Listing> GetMyListings(CancellationToken ct = default) =>
         Execute(ct, () => _unitOfWork.Listings.Query()
             .Where(x => x.SellerId == CurrentMemberId).Select(MapListing).ToList());
+
+    public ListingSearchPage GetMemberListings(MemberListingsInput input, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        var listings = _unitOfWork.Listings.Query()
+            .Where(x => x.SellerId == input.MemberId)
+            .OrderByDescending(x => x.CreatedAt)
+            .ToList();
+        var limit = Math.Clamp(input.Limit, 1, 100);
+        var offset = Math.Max(0, input.Offset);
+        var items = listings.Skip(offset).Take(limit).Select(MapListing).ToList();
+        return new ListingSearchPage(items, listings.Count, limit, offset, offset + items.Count < listings.Count);
+    }
 
     public IReadOnlyList<Order> GetMyOrders(CancellationToken ct = default) =>
         Execute(ct, () => _unitOfWork.Orders.Query()
@@ -320,6 +357,193 @@ public sealed class BookNookStore
         return MapMember(member);
     }
 
+    public IReadOnlyList<Listing> GetMyFavorites(CancellationToken ct = default) =>
+        Execute(ct, () =>
+        {
+            var listingIds = _unitOfWork.Favorites.Query()
+                .Where(x => x.MemberId == CurrentMemberId)
+                .Select(x => x.ListingId)
+                .ToHashSet();
+            return _unitOfWork.Listings.Query()
+                .Where(x => listingIds.Contains(x.Id))
+                .Select(MapListing)
+                .ToList();
+        });
+
+    public Listing AddFavorite(AddFavoriteInput input, CancellationToken ct = default)
+    {
+        lock (_sync)
+        {
+            ct.ThrowIfCancellationRequested();
+            var listing = _unitOfWork.Listings.Query().FirstOrDefault(x => x.Id == input.ListingId)
+                ?? throw new GraphQLException("Listing not found.");
+            if (!_unitOfWork.Favorites.Query().Any(x => x.MemberId == CurrentMemberId && x.ListingId == input.ListingId))
+            {
+                _unitOfWork.Favorites.AddAsync(new FavoriteEntity
+                {
+                    Id = $"favorite-{NextId(_unitOfWork.Favorites.Query().Select(x => x.Id))}",
+                    MemberId = CurrentMemberId,
+                    ListingId = input.ListingId,
+                    CreatedAt = DateTime.UtcNow.ToString("O")
+                }).GetAwaiter().GetResult();
+                _unitOfWork.CommitAsync(ct).GetAwaiter().GetResult();
+            }
+            return MapListing(listing);
+        }
+    }
+
+    public Listing RemoveFavorite(RemoveFavoriteInput input, CancellationToken ct = default)
+    {
+        lock (_sync)
+        {
+            ct.ThrowIfCancellationRequested();
+            var listing = _unitOfWork.Listings.Query().FirstOrDefault(x => x.Id == input.ListingId)
+                ?? throw new GraphQLException("Listing not found.");
+            var favorite = _unitOfWork.Favorites.Query()
+                .FirstOrDefault(x => x.MemberId == CurrentMemberId && x.ListingId == input.ListingId);
+            if (favorite is not null)
+            {
+                _unitOfWork.Favorites.Remove(favorite);
+                _unitOfWork.CommitAsync(ct).GetAwaiter().GetResult();
+            }
+            return MapListing(listing);
+        }
+    }
+
+    public Member FollowMember(FollowMemberInput input, CancellationToken ct = default)
+    {
+        lock (_sync)
+        {
+            ct.ThrowIfCancellationRequested();
+            if (input.MemberId == CurrentMemberId)
+                throw new GraphQLException("Members cannot follow themselves.");
+            var followed = _unitOfWork.Members.Query().FirstOrDefault(x => x.Id == input.MemberId)
+                ?? throw new GraphQLException("Member not found.");
+            if (!_unitOfWork.Follows.Query().Any(x => x.FollowerId == CurrentMemberId && x.FollowedId == input.MemberId))
+            {
+                _unitOfWork.Follows.AddAsync(new FollowEntity
+                {
+                    Id = $"follow-{NextId(_unitOfWork.Follows.Query().Select(x => x.Id))}",
+                    FollowerId = CurrentMemberId,
+                    FollowedId = input.MemberId,
+                    CreatedAt = DateTime.UtcNow.ToString("O")
+                }).GetAwaiter().GetResult();
+                _unitOfWork.CommitAsync(ct).GetAwaiter().GetResult();
+            }
+            return MapMember(followed);
+        }
+    }
+
+    public Member UnfollowMember(FollowMemberInput input, CancellationToken ct = default)
+    {
+        lock (_sync)
+        {
+            ct.ThrowIfCancellationRequested();
+            var followed = _unitOfWork.Members.Query().FirstOrDefault(x => x.Id == input.MemberId)
+                ?? throw new GraphQLException("Member not found.");
+            var follow = _unitOfWork.Follows.Query()
+                .FirstOrDefault(x => x.FollowerId == CurrentMemberId && x.FollowedId == input.MemberId);
+            if (follow is not null)
+            {
+                _unitOfWork.Follows.Remove(follow);
+                _unitOfWork.CommitAsync(ct).GetAwaiter().GetResult();
+            }
+            return MapMember(followed);
+        }
+    }
+
+    public Cart GetCart(CancellationToken ct = default)
+    {
+        lock (_sync)
+        {
+            ct.ThrowIfCancellationRequested();
+            return MapCart(GetOrCreateCart());
+        }
+    }
+
+    public Cart AddToCart(AddToCartInput input, CancellationToken ct = default)
+    {
+        lock (_sync)
+        {
+            ct.ThrowIfCancellationRequested();
+            var listing = _unitOfWork.Listings.Query().FirstOrDefault(x => x.Id == input.ListingId)
+                ?? throw new GraphQLException("Listing not found.");
+            if (listing.Status != "Active")
+                throw new GraphQLException("Sold and reserved listings cannot enter the cart.");
+            var cart = GetOrCreateCart();
+            if (!_unitOfWork.CartItems.Query().Any(x => x.CartId == cart.Id && x.ListingId == input.ListingId))
+            {
+                _unitOfWork.CartItems.AddAsync(new CartItemEntity
+                {
+                    Id = $"cart-item-{NextId(_unitOfWork.CartItems.Query().Select(x => x.Id))}",
+                    CartId = cart.Id,
+                    ListingId = input.ListingId,
+                    AddedAt = DateTime.UtcNow.ToString("O")
+                }).GetAwaiter().GetResult();
+                _unitOfWork.CommitAsync(ct).GetAwaiter().GetResult();
+            }
+            return MapCart(cart);
+        }
+    }
+
+    public Cart RemoveFromCart(RemoveFromCartInput input, CancellationToken ct = default)
+    {
+        lock (_sync)
+        {
+            ct.ThrowIfCancellationRequested();
+            var cart = GetOrCreateCart();
+            var item = _unitOfWork.CartItems.Query()
+                .FirstOrDefault(x => x.CartId == cart.Id && x.ListingId == input.ListingId);
+            if (item is not null)
+            {
+                _unitOfWork.CartItems.Remove(item);
+                _unitOfWork.CommitAsync(ct).GetAwaiter().GetResult();
+            }
+            return MapCart(cart);
+        }
+    }
+
+    public Cart ClearCart(CancellationToken ct = default)
+    {
+        lock (_sync)
+        {
+            ct.ThrowIfCancellationRequested();
+            var cart = GetOrCreateCart();
+            foreach (var item in _unitOfWork.CartItems.Query().Where(x => x.CartId == cart.Id).ToList())
+                _unitOfWork.CartItems.Remove(item);
+            _unitOfWork.CommitAsync(ct).GetAwaiter().GetResult();
+            return MapCart(cart);
+        }
+    }
+
+    private CartEntity GetOrCreateCart()
+    {
+        var cart = _unitOfWork.Carts.Query().FirstOrDefault(x => x.MemberId == CurrentMemberId);
+        if (cart is not null) return cart;
+        cart = new CartEntity
+        {
+            Id = $"cart-{NextId(_unitOfWork.Carts.Query().Select(x => x.Id))}",
+            MemberId = CurrentMemberId
+        };
+        _unitOfWork.Carts.AddAsync(cart).GetAwaiter().GetResult();
+        _unitOfWork.CommitAsync(CancellationToken.None).GetAwaiter().GetResult();
+        return cart;
+    }
+
+    private Cart MapCart(CartEntity cart)
+    {
+        var listingIds = _unitOfWork.CartItems.Query()
+            .Where(x => x.CartId == cart.Id)
+            .Select(x => x.ListingId)
+            .ToHashSet();
+        var listings = _unitOfWork.Listings.Query()
+            .Where(x => listingIds.Contains(x.Id))
+            .Select(MapListing)
+            .ToList();
+        var subtotal = listings.Sum(x => x.PriceMinor);
+        return new Cart(cart.Id, listings, listings.Count, subtotal, "RON");
+    }
+
     private ListingEntity GetOwnedListing(string id) =>
         _unitOfWork.Listings.Query().FirstOrDefault(x => x.Id == id && x.SellerId == CurrentMemberId)
         ?? throw new GraphQLException("Listing not found.");
@@ -346,13 +570,14 @@ public sealed class BookNookStore
     }
 
     private static Member MapMember(MemberEntity x) =>
-        new(x.Id, x.DisplayName, x.Email, x.Role, x.Status, x.StorefrontName, x.SalesCount, x.PurchaseCount, x.Rating);
+        new(x.Id, x.DisplayName, x.Email, x.Role, x.Status, x.StorefrontName, x.SalesCount, x.PurchaseCount,
+            x.Rating, x.AvatarUrl, x.Location, x.Biography);
     private static BookTitle MapTitle(BookTitleEntity x) =>
-        new(x.Id, x.Isbn, x.Title, JsonSerializer.Deserialize<string[]>(x.AuthorsJson) ?? Array.Empty<string>(),
+        new(x.Id, x.Isbn, x.Title, DeserializeStringList(x.AuthorsJson),
             x.Publisher, x.Language, x.PublicationYear, x.CoverColor, x.CoverImage, x.Summary, x.ActiveListingCount);
     private static Listing MapListing(ListingEntity x) =>
         new(x.Id, x.TitleId, x.SellerId, x.Format, x.Condition, x.Status, x.Description,
-            JsonSerializer.Deserialize<string[]>(x.DefectsJson) ?? Array.Empty<string>(),
+            DeserializeStringList(x.DefectsJson),
             x.PriceMinor, x.Currency, x.ShippingMinor, x.ImageCount, x.CreatedAt);
     private static Order MapOrder(OrderEntity x) =>
         new(x.Id, x.BuyerId, x.SellerId, x.ListingId, x.ListingTitleSnapshot, x.ItemSubtotalMinor,
@@ -363,4 +588,17 @@ public sealed class BookNookStore
         new(x.Id, x.Title, x.Message, x.Read, x.Href);
     private static MarketplaceMetric MapMetric(MarketplaceMetricEntity x) =>
         new(x.Period, x.ActiveMembers, x.ActiveListings, x.CompletedSales, x.CheckoutConversion, x.PaymentFailurePercent, x.DisputePercent);
+
+    private static IReadOnlyList<string> DeserializeStringList(string json)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return Array.Empty<string>();
+        try
+        {
+            return JsonSerializer.Deserialize<string[]>(json) ?? Array.Empty<string>();
+        }
+        catch (JsonException)
+        {
+            return Array.Empty<string>();
+        }
+    }
 }

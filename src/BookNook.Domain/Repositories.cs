@@ -22,6 +22,11 @@ public interface IUnitOfWork
     IRepository<DisputeEntity> Disputes { get; }
     IRepository<NotificationEntity> Notifications { get; }
     IRepository<MarketplaceMetricEntity> Metrics { get; }
+    IRepository<CartEntity> Carts { get; }
+    IRepository<CartItemEntity> CartItems { get; }
+    IRepository<FavoriteEntity> Favorites { get; }
+    IRepository<FollowEntity> Follows { get; }
+    IRepository<AddressEntity> Addresses { get; }
     Task<int> CommitAsync(CancellationToken cancellationToken = default);
     int Commit();
 }

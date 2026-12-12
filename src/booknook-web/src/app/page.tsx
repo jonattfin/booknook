@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { Box, Button, Container, Flex, Heading, SimpleGrid, Text } from "@chakra-ui/react";
-import { mockRepository } from "@/providers/mock-repository";
+import { graphqlRepository } from "@/providers/graphql-repository";
+import type { BookTitle, Listing } from "@/types";
 import { Logo } from "@/components/logo";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { usePreferences } from "@/components/preferences-context";
@@ -13,6 +14,8 @@ export default function Home() {
   const { locale } = usePreferences();
   const { count } = useCart();
   const [activePurchase, setActivePurchase] = useState(0);
+  const [listings, setListings] = useState<Listing[]>([]);
+  const [titles, setTitles] = useState<Record<string, BookTitle>>({});
   const copy = {
     en: { community:"Community", search:"Search", about:"About", signIn:"Sign in", eyebrow:"Community · Reuse · Give back", headlineStart:"Give good books", headlineEnd:"their next chapter.", description:"Buy, sell, and exchange used books with readers across Romania.", explore:"Explore books", meet:"Meet the community", recent:"Recently listed", viewAll:"View all books", available:"Available" },
     es: { community:"Comunidad", search:"Buscar", about:"Acerca de", signIn:"Iniciar sesión", eyebrow:"Comunidad · Reutilizar · Dar", headlineStart:"Dale a los buenos libros", headlineEnd:"su próximo capítulo.", description:"Compra, vende e intercambia libros usados con lectores de Rumanía.", explore:"Explorar libros", meet:"Conocer la comunidad", recent:"Añadidos recientemente", viewAll:"Ver todos", available:"Disponible" },
@@ -48,9 +51,16 @@ export default function Home() {
     }, 3500);
     return () => window.clearInterval(timer);
   }, [purchases.length]);
-  const listings = mockRepository.searchListings({ limit: 8 }).items;
-  const heroListings = listings.slice(0, 3);
-  const heroTitle = heroListings[0] ? mockRepository.getBookTitle(heroListings[0].titleId) : undefined;
+  useEffect(() => {
+    graphqlRepository.searchListings({ limit: 8 }).then((page) => {
+      setListings(page.items);
+      page.items.forEach((listing) => {
+        graphqlRepository.getBookTitle(listing.titleId).then((title) => {
+          if (title) setTitles((current) => ({ ...current, [listing.titleId]: title }));
+        });
+      });
+    });
+  }, []);
 
   return (
     <Box minH="100vh">
@@ -201,7 +211,7 @@ export default function Home() {
         </Flex>
         <SimpleGrid columns={{ base: 1, sm: 2, md: 4 }} gap={4} pb={16}>
           {listings.map((listing) => {
-            const title = mockRepository.getBookTitle(listing.titleId);
+            const title = titles[listing.titleId];
             return (
               <Link key={listing.id} href={`/listings/${listing.id}`} style={{ textDecoration: "none", color: "inherit" }}>
                 <Box className="book-card" p={4} borderRadius="6px" bg="var(--panel)" border="1px solid var(--line)">

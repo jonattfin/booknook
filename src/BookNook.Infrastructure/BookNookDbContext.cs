@@ -15,6 +15,11 @@ public sealed class BookNookDbContext : DbContext
     public DbSet<DisputeEntity> Disputes => Set<DisputeEntity>();
     public DbSet<NotificationEntity> Notifications => Set<NotificationEntity>();
     public DbSet<MarketplaceMetricEntity> Metrics => Set<MarketplaceMetricEntity>();
+    public DbSet<CartEntity> Carts => Set<CartEntity>();
+    public DbSet<CartItemEntity> CartItems => Set<CartItemEntity>();
+    public DbSet<FavoriteEntity> Favorites => Set<FavoriteEntity>();
+    public DbSet<FollowEntity> Follows => Set<FollowEntity>();
+    public DbSet<AddressEntity> Addresses => Set<AddressEntity>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -29,6 +34,16 @@ public sealed class BookNookDbContext : DbContext
         modelBuilder.Entity<DisputeEntity>().HasKey(x => x.Id);
         modelBuilder.Entity<NotificationEntity>().HasKey(x => x.Id);
         modelBuilder.Entity<MarketplaceMetricEntity>().HasKey(x => x.Period);
+        modelBuilder.Entity<CartEntity>().HasKey(x => x.Id);
+        modelBuilder.Entity<CartEntity>().HasIndex(x => x.MemberId).IsUnique();
+        modelBuilder.Entity<CartItemEntity>().HasKey(x => x.Id);
+        modelBuilder.Entity<CartItemEntity>().HasIndex(x => new { x.CartId, x.ListingId }).IsUnique();
+        modelBuilder.Entity<FavoriteEntity>().HasKey(x => x.Id);
+        modelBuilder.Entity<FavoriteEntity>().HasIndex(x => new { x.MemberId, x.ListingId }).IsUnique();
+        modelBuilder.Entity<FollowEntity>().HasKey(x => x.Id);
+        modelBuilder.Entity<FollowEntity>().HasIndex(x => new { x.FollowerId, x.FollowedId }).IsUnique();
+        modelBuilder.Entity<AddressEntity>().HasKey(x => x.Id);
+        modelBuilder.Entity<AddressEntity>().HasIndex(x => x.MemberId);
     }
 
     public static BookNookDbContext CreateInMemory(string databaseName = "BookNook")
@@ -63,11 +78,16 @@ public static class BookNookSeed
         };
         for (var i = 0; i < memberNames.Length; i++)
         {
+            var locations = new[] { "Bucuresti","Cluj-Napoca","Timisoara","Brasov","Iasi","Sibiu","Constanta","Oradea","Craiova","Bucuresti","Arad","Galati","Suceava","Ploiesti","Pitesti","Targu Mures","Brasov","Cluj-Napoca","Iasi","Timisoara" };
+            var bios = new[] { "Fictiune literara, stiinta si carti de buzunar.","Fictiune SF si literatura universala.","Roman grafice, memorii si cluburi de lectura.","Istorie, carti vechi si colectii de familie.","Poezie, eseuri si nonfictiune.","Literatura de mistere si povestiri de calatorie.","Biografii, muzica si fictiune din sud.","Fantastica si recomandari de comunitate.","Tehnologie, design si viitor.","Carte de arta si povestiri scurte.","Poezie contemporana si literatura africana.","Fictiune latino-americana si aventuri maritime.","Literatura tradusa si arte vizuale.","Stiinta, biografii si istorie.","Mistere de familie si fictiune nordica.","Carti sportive si istorie romana.","Manga, eseuri si literatura japoneza.","Politica, memorii si stiinte sociale.","Roman grafice si clasici francezi.","Gastronomie, calatorii si literatura contemporana." };
             context.Members.Add(new MemberEntity
             {
                 Id = $"member-{i + 1}", DisplayName = memberNames[i].Item1, Email = $"{memberNames[i].Item1.ToLowerInvariant().Replace(' ', '.')}@example.com",
                 Role = memberNames[i].Item3, Status = "Active", StorefrontName = memberNames[i].Item2,
-                SalesCount = 8 + ((i * 7) % 28), PurchaseCount = 4 + ((i * 5) % 19), Rating = 4.6m + (i % 4) * 0.1m
+                SalesCount = 8 + ((i * 7) % 28), PurchaseCount = 4 + ((i * 5) % 19), Rating = 4.6m + (i % 4) * 0.1m,
+                AvatarUrl = $"https://i.pravatar.cc/160?img={i + 12}",
+                Location = locations[i],
+                Biography = bios[i]
             });
         }
 

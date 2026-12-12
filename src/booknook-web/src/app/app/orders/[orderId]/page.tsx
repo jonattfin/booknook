@@ -1,17 +1,14 @@
 import { notFound } from "next/navigation";
 import { Box, Flex, Heading, Text } from "@chakra-ui/react";
-import { mockRepository } from "@/providers/mock-repository";
-
-export function generateStaticParams() {
-  return mockRepository.getMyOrders().map((order) => ({ orderId: order.id }));
-}
+import { graphqlRepository } from "@/providers/graphql-repository";
 
 export default async function OrderDetailPage({ params }: { params: Promise<{ orderId: string }> }) {
   const { orderId } = await params;
-  const order = mockRepository.getMyOrders().find((item) => item.id === orderId);
+  const orders = await graphqlRepository.getMyOrders();
+  const order = orders.find((item) => item.id === orderId);
   if (!order) notFound();
-  const listing = mockRepository.getListing(order.listingId);
-  const title = listing ? mockRepository.getBookTitle(listing.titleId) : undefined;
+  const listing = await graphqlRepository.getListing(order.listingId);
+  const title = listing ? await graphqlRepository.getBookTitle(listing.titleId) : null;
   return (
     <Box maxW="3xl">
       <Flex gap={5} align="center">

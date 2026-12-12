@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Box, Button, Flex, Heading, Input, SimpleGrid, Text } from "@chakra-ui/react";
-import { mockRepository } from "@/providers/mock-repository";
+import { graphqlRepository } from "@/providers/graphql-repository";
+import type { ListingSearchPage } from "@/types";
 import { PageHeader } from "@/components/shared";
 import { PublicHeader } from "@/components/public-header";
 import { usePreferences } from "@/components/preferences-context";
@@ -18,8 +19,21 @@ export default function SearchPage() {
   }[locale];
   const [query, setQuery] = useState("");
   const [offset, setOffset] = useState(0);
+  const [results, setResults] = useState<ListingSearchPage>({ items: [], totalCount: 0, limit: 8, offset: 0, hasNextPage: false });
+  const [titles, setTitles] = useState<Record<string, { coverColor: string; coverImage: string; title: string; summary: string }>>({});
   const limit = 8;
-  const results = mockRepository.searchListings({ query, limit, offset });
+  useEffect(() => {
+    graphqlRepository.searchListings({ query, limit, offset })
+      .then((page) => {
+        setResults(page);
+        page.items.forEach((listing) => {
+          graphqlRepository.getBookTitle(listing.titleId).then((title) => {
+            if (title) setTitles((current) => ({ ...current, [listing.titleId]: title }));
+          });
+        });
+      })
+      .catch(() => setResults({ items: [], totalCount: 0, limit, offset, hasNextPage: false }));
+  }, [query, offset]);
   const currentPage = Math.floor(offset / limit) + 1;
   const pageCount = Math.ceil(results.totalCount / limit);
 
@@ -52,7 +66,7 @@ export default function SearchPage() {
       </Flex>
       <SimpleGrid columns={{ base: 1, sm: 2, md: 4 }} gap={4}>
         {results.items.map((listing) => {
-          const title = mockRepository.getBookTitle(listing.titleId);
+          const title = titles[listing.titleId];
           return (
             <Link key={listing.id} href={`/listings/${listing.id}`} style={{ textDecoration: "none", color: "inherit" }}>
               <Box className="book-card" p={5} borderRadius="20px" bg="var(--panel)" border="1px solid var(--line)" h="100%">

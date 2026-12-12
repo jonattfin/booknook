@@ -4,8 +4,13 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Box, Button, Container, Flex, Heading, Input, NativeSelect, Text } from "@chakra-ui/react";
 import type { MemberRole } from "@/types";
-import { roleHome } from "@/providers/mock-repository";
 import { Logo } from "@/components/logo";
+
+function roleHome(role: MemberRole) {
+  if (role === "administrator") return "/app/admin/metrics";
+  if (role === "seller") return "/app/seller/listings";
+  return "/search";
+}
 
 export default function LoginPage() {
   const router = useRouter();

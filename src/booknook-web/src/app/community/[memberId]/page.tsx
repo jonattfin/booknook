@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { Suspense, use, useState } from "react";
+import { Suspense, use, useEffect, useState } from "react";
 import { Avatar, Box, Button, Flex, Heading, SimpleGrid, Text } from "@chakra-ui/react";
-import { mockRepository } from "@/providers/mock-repository";
+import { graphqlRepository } from "@/providers/graphql-repository";
+import type { BookTitle, ListingSearchPage, Member } from "@/types";
 import { PageHeader } from "@/components/shared";
 import { PublicHeader } from "@/components/public-header";
 
@@ -11,10 +12,24 @@ function MemberBookshelfContent({ params }: { params: Promise<{ memberId: string
   const { memberId } = use(params);
   const [offset, setOffset] = useState(0);
   const [following, setFollowing] = useState(false);
+  const [member, setMember] = useState<Member | null>(null);
+  const [page, setPage] = useState<ListingSearchPage>({ items: [], totalCount: 0, limit: 12, offset: 0, hasNextPage: false });
+  const [titles, setTitles] = useState<Record<string, BookTitle>>({});
   const limit = 12;
-  const member = mockRepository.getMember(memberId);
+  useEffect(() => {
+    graphqlRepository.getMember(memberId).then(setMember);
+  }, [memberId]);
+  useEffect(() => {
+    graphqlRepository.getMemberListings(memberId, { limit, offset }).then((value) => {
+      setPage(value);
+      value.items.forEach((listing) => {
+        graphqlRepository.getBookTitle(listing.titleId).then((title) => {
+          if (title) setTitles((current) => ({ ...current, [listing.titleId]: title }));
+        });
+      });
+    });
+  }, [memberId, offset]);
   if (!member) return null;
-  const page = mockRepository.getMemberListings(memberId, { limit, offset });
   const pageCount = Math.ceil(page.totalCount / limit);
 
   return (
@@ -42,7 +57,12 @@ function MemberBookshelfContent({ params }: { params: Promise<{ memberId: string
           fontSize="xs"
           ml="auto"
           aria-label={following ? `Unfollow ${member.name}` : `Follow ${member.name}`}
-          onClick={() => setFollowing((current) => !current)}
+          onClick={() => {
+            const operation = following
+              ? graphqlRepository.unfollowMember(memberId)
+              : graphqlRepository.followMember(memberId);
+            operation.then(() => setFollowing((current) => !current)).catch(() => undefined);
+          }}
         >
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
             {following ? (
@@ -57,7 +77,7 @@ function MemberBookshelfContent({ params }: { params: Promise<{ memberId: string
       <PageHeader title="Their bookshelf" description={`${page.totalCount} books available from this member.`} />
       <SimpleGrid columns={{ base: 1, sm: 2, md: 3, lg: 4 }} gap={4}>
         {page.items.map((listing) => {
-          const title = mockRepository.getBookTitle(listing.titleId);
+          const title = titles[listing.titleId];
           return (
             <Link key={listing.id} href={`/listings/${listing.id}`} style={{ textDecoration: "none", color: "inherit" }}>
               <Box className="book-card" p={4} borderRadius="18px" bg="var(--panel)" border="1px solid var(--line)" h="100%">

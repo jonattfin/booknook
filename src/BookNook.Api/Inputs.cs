@@ -43,3 +43,10 @@ public sealed record RequestReturnInput(string OrderId, string Reason, string De
 public sealed record RefundOrderInput(string OrderId, int? AmountMinor, string Reason, string IdempotencyKey);
 public sealed record UpdateProfileInput(string DisplayName, string Email, string StorefrontName);
 public sealed record UpdateMemberStatusInput(string MemberId, string Status);
+public sealed record MembersInput(int Limit = 20, int Offset = 0);
+public sealed record MemberListingsInput(string MemberId, int Limit = 12, int Offset = 0);
+public sealed record AddFavoriteInput(string ListingId);
+public sealed record RemoveFavoriteInput(string ListingId);
+public sealed record FollowMemberInput(string MemberId);
+public sealed record AddToCartInput(string ListingId);
+public sealed record RemoveFromCartInput(string ListingId);

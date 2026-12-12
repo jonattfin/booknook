@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { graphqlRepository } from "@/providers/graphql-repository";
 
 interface CartContextValue {
   items: string[];
@@ -16,25 +17,26 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<string[]>([]);
 
   useEffect(() => {
-    const stored = window.localStorage.getItem("booknook.cart");
-    if (stored) {
-      try {
-        setItems(JSON.parse(stored));
-      } catch {
-        setItems([]);
-      }
-    }
+    graphqlRepository.getCart()
+      .then((cart) => setItems(cart.items.map((listing) => listing.id)))
+      .catch(() => setItems([]));
   }, []);
 
-  useEffect(() => {
-    window.localStorage.setItem("booknook.cart", JSON.stringify(items));
-  }, [items]);
-
   const add = (listingId: string) => {
-    setItems((current) => current.includes(listingId) ? current : [...current, listingId]);
+    graphqlRepository.addToCart(listingId)
+      .then(() => setItems((current) => current.includes(listingId) ? current : [...current, listingId]))
+      .catch(() => undefined);
   };
-  const remove = (listingId: string) => setItems((current) => current.filter((id) => id !== listingId));
-  const clear = () => setItems([]);
+  const remove = (listingId: string) => {
+    graphqlRepository.removeFromCart(listingId)
+      .then(() => setItems((current) => current.filter((id) => id !== listingId)))
+      .catch(() => undefined);
+  };
+  const clear = () => {
+    graphqlRepository.clearCart()
+      .then(() => setItems([]))
+      .catch(() => undefined);
+  };
 
   return (
     <CartContext.Provider value={{ items, count: items.length, add, remove, clear }}>
