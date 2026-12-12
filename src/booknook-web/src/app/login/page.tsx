@@ -10,7 +10,7 @@ import { Logo } from "@/components/logo";
 export default function LoginPage() {
   const router = useRouter();
   const [email, setEmail] = useState("jamie@example.com");
-  const [role, setRole] = useState<MemberRole>("member");
+  const [role, setRole] = useState<MemberRole>("buyer");
 
   return (
     <Box minH="100vh" bg="var(--background)" color="var(--foreground)">
@@ -29,8 +29,9 @@ export default function LoginPage() {
         <Input value={email} onChange={(event) => setEmail(event.target.value)} type="email" mb={5} h="48px" borderRadius="12px" />
         <Text mb={2} fontWeight="700" fontSize="sm">Preview role</Text>
         <select style={{ width: "100%", height: "48px", padding: "0 12px", border: "1px solid var(--line)", borderRadius: "12px", background: "var(--panel)", color: "var(--foreground)", marginBottom: "20px" }} value={role} onChange={(event) => setRole(event.target.value as MemberRole)}>
-          <option value="member">Member</option>
-          <option value="operator">Hub Operator</option>
+          <option value="buyer">Buyer</option>
+          <option value="seller">Seller</option>
+          <option value="buyerSeller">Buyer and Seller</option>
           <option value="administrator">Administrator</option>
         </select>
         <Button type="submit" w="full" h="48px" borderRadius="999px" bg="var(--inverse)" color="var(--inverse-foreground)">Continue</Button>

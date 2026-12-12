@@ -14,7 +14,7 @@ public sealed class EfRepository<TEntity> : IRepository<TEntity> where TEntity :
         _set = context.Set<TEntity>();
     }
 
-    public IQueryable<TEntity> Query() => _set.AsNoTracking();
+    public IQueryable<TEntity> Query() => _set;
     public Task<TEntity?> FindAsync(object[] keyValues, CancellationToken cancellationToken = default) =>
         _set.FindAsync(keyValues, cancellationToken).AsTask();
     public Task AddAsync(TEntity entity, CancellationToken cancellationToken = default) =>
@@ -35,30 +35,20 @@ public sealed class EfUnitOfWork : IUnitOfWork
         _context = context;
         Members = new EfRepository<MemberEntity>(context);
         Titles = new EfRepository<BookTitleEntity>(context);
-        Copies = new EfRepository<BookCopyEntity>(context);
-        Reservations = new EfRepository<ReservationEntity>(context);
-        Loans = new EfRepository<LoanEntity>(context);
-        Lockers = new EfRepository<LockerEntity>(context);
-        CustodyEvents = new EfRepository<CustodyEventEntity>(context);
-        Issues = new EfRepository<IssueEntity>(context);
+        Listings = new EfRepository<ListingEntity>(context);
+        Orders = new EfRepository<OrderEntity>(context);
+        Disputes = new EfRepository<DisputeEntity>(context);
         Notifications = new EfRepository<NotificationEntity>(context);
-        Metrics = new EfRepository<PilotMetricEntity>(context);
-        Cities = new EfRepository<CityEntity>(context);
-        Libraries = new EfRepository<LibraryEntity>(context);
+        Metrics = new EfRepository<MarketplaceMetricEntity>(context);
     }
 
     public IRepository<MemberEntity> Members { get; }
     public IRepository<BookTitleEntity> Titles { get; }
-    public IRepository<BookCopyEntity> Copies { get; }
-    public IRepository<ReservationEntity> Reservations { get; }
-    public IRepository<LoanEntity> Loans { get; }
-    public IRepository<LockerEntity> Lockers { get; }
-    public IRepository<CustodyEventEntity> CustodyEvents { get; }
-    public IRepository<IssueEntity> Issues { get; }
+    public IRepository<ListingEntity> Listings { get; }
+    public IRepository<OrderEntity> Orders { get; }
+    public IRepository<DisputeEntity> Disputes { get; }
     public IRepository<NotificationEntity> Notifications { get; }
-    public IRepository<PilotMetricEntity> Metrics { get; }
-    public IRepository<CityEntity> Cities { get; }
-    public IRepository<LibraryEntity> Libraries { get; }
+    public IRepository<MarketplaceMetricEntity> Metrics { get; }
     public Task<int> CommitAsync(CancellationToken cancellationToken = default) =>
         _context.SaveChangesAsync(cancellationToken);
     public int Commit() => _context.SaveChanges();

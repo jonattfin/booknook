@@ -1,316 +1,360 @@
-# BookNook — Project Idea
+# BookNook — Marketplace Project Idea
 
 ## Vision
 
-BookNook turns personal bookshelves into a shared neighborhood library. Members lend books they own and borrow books owned by other members, without a monetary price attached to individual exchanges.
+BookNook is a peer-to-peer marketplace for buying and selling used books.
+Sellers turn unwanted books into inventory, while buyers discover affordable
+copies with clear condition, price, shipping, and seller information.
 
 The service combines:
 
-- peer-to-peer ownership;
-- library-style discovery and reservations;
-- a central exchange hub;
-- neighborhood locker pickup and return; and
-- contribution credits that encourage fair participation.
+- searchable used-book listings;
+- ISBN-based title cataloging;
+- copy-level condition and photos;
+- buyer checkout and seller payouts;
+- tracked marketplace shipments; and
+- ratings and dispute resolution.
 
 ## Product Positioning
 
-> Your bookshelf becomes part of the neighborhood library.
+> Used books, clearly described and safely delivered.
 
-BookNook is not a marketplace or a book-sales platform. The product coordinates access to physical books while members retain ownership.
+BookNook is a commerce platform. Books remain owned by sellers until an order
+is paid and fulfilled. The product manages discovery, checkout, shipping,
+order status, and marketplace disputes.
+
+It is not a lending or library service. It does not use loans, reservations,
+hubs, lockers, custody events, borrowing credits, or neighborhood exchange
+cycles.
 
 ## The Problem
 
-People own books they rarely reread while readers want access to more books without purchasing every title. Direct lending between people is inconvenient because of:
+Used books are plentiful, but selling individual copies is inconvenient.
+Buyers also need confidence that a listing is accurately described and that
+payment and shipment are protected.
 
-- coordinating time and location;
-- discovering books in other people's collections;
-- lack of reservations and queues;
-- uncertainty about book condition and ownership;
-- forgotten returns; and
-- privacy and trust concerns.
+For sellers:
+
+- listing a book may require repeated data entry;
+- it can be difficult to set a competitive price;
+- shipping labels and tracking are fragmented; and
+- buyer communication and payment are difficult to manage.
+
+For buyers:
+
+- edition, condition, and photo quality vary;
+- shipping costs can be unclear;
+- marketplace returns are inconsistent; and
+- sellers may have little or unreliable reputation history.
 
 ## The Core Idea
 
-Members add physical books from their collections to BookNook. Another member may request a listed title. Requested books move through a daily or scheduled exchange cycle:
-
-1. A member requests a book.
-2. BookNook selects an available copy.
-3. The owner receives a deposit instruction.
-4. The owner places the book in a locker or delivers it to the hub.
-5. The hub scans and checks the book.
-6. Books are grouped by their destination locker.
-7. The borrower collects the book from a locker.
-8. After reading, the borrower returns it through a locker.
-9. The book is routed to the next borrower or returned to its owner.
+1. A seller searches or enters an ISBN.
+2. BookNook creates or connects a listing to the shared title record.
+3. The seller sets price, condition, edition details, photos, and shipping options.
+4. A buyer searches the marketplace and compares listings.
+5. The buyer places an order and pays through the platform.
+6. The seller receives the order and ships the book.
+7. The buyer confirms delivery or the system records carrier delivery.
+8. The buyer confirms receipt or requests a return.
+9. BookNook releases seller proceeds after the return window and handles disputes.
 
 ## MVP Audience
 
-The initial audience is a small, trusted, geographically concentrated reading community:
+The initial audience is individual used-book sellers and value-conscious
+readers. The first release should serve:
 
-- 20–50 pilot members;
-- 100–300 books;
-- one neighborhood;
-- one exchange hub;
-- two to five pickup/return lockers; and
-- one to three exchange cycles per week.
-
-A narrow pilot is important because the highest risk is physical operations rather than application development.
+- 100–1,000 pilot listings;
+- a single country;
+- standard and tracked domestic shipping;
+- a small set of protected payment methods; and
+- a bounded set of book conditions and edition fields.
 
 ## User Roles
 
-### Member
+### Buyer
 
-A member can:
+A buyer can:
 
-- create a profile;
-- list books they own;
-- manage lending availability;
-- browse and search books;
-- reserve a copy or join a queue;
-- collect, renew, and return books;
-- track owned books and active loans; and
-- report damage, loss, or other issues.
+- create a profile and shipping address;
+- browse and search listings;
+- save favorites and lists;
+- add listings to a cart;
+- check out and pay;
+- track shipments;
+- confirm receipt or request a return;
+- report a listing or seller; and
+- leave a public or private rating after an accepted sale.
 
-### Hub Operator
+### Seller
 
-A hub operator can:
+A seller can:
 
-- view expected deposits, returns, and pickups;
-- scan books into and out of the hub;
-- record or verify condition;
-- assign books to lockers and routes;
-- identify inventory exceptions; and
-- mark disputed, damaged, or missing items.
+- create and manage listings;
+- select condition and add photos;
+- set price and shipping options;
+- review and fulfill orders;
+- purchase or upload shipping labels;
+- enter tracking information;
+- mark items shipped;
+- respond to buyer issues; and
+- view pending, available, and paid-out balances.
 
 ### Administrator
 
 An administrator can:
 
-- approve or suspend members;
-- manage lockers and operational rules;
-- resolve issues and disputes;
-- correct invalid inventory records; and
-- monitor the pilot's health.
+- review reports and escalated disputes;
+- suspend listings or accounts;
+- inspect order and payout state;
+- refund or reverse protected transactions;
+- manage categories and marketplace rules; and
+- view marketplace health metrics.
 
 ## MVP User Journey
 
-### 1. Add a Book
+### 1. Create a Listing
 
-The owner searches for a book by ISBN or enters its details manually. The owner records:
+The seller searches for a title by ISBN or enters details manually. The seller
+records:
 
-- the copy's condition;
-- optional lending notes;
-- lending availability; and
-- the copy's unique BookNook identifier.
+- title, authors, and edition;
+- format;
+- condition;
+- defects and seller notes;
+- photos;
+- asking price;
+- quantity of one for the MVP; and
+- shipping profile or flat shipping cost.
 
-### 2. Discover and Request
+### 2. Discover Listings
 
-A member browses or searches by:
+A buyer searches by title, author, ISBN, format, condition, or price. Search
+results show:
 
-- title;
-- author;
-- ISBN;
-- language; and
-- current availability.
+- listing price;
+- seller location at city/state or country level;
+- condition;
+- shipping cost or free-shipping status;
+- estimated delivery; and
+- seller rating.
 
-Requests target a title. BookNook reserves one eligible copy, or places the member in the title's queue when no copy is immediately available.
+### 3. Purchase
 
-### 3. Owner Deposit
+The buyer adds eligible listings to the cart or checks out directly. The buyer
+selects a shipping address and shipping method. BookNook validates availability
+and calculates the final total:
 
-The system notifies the selected owner and provides:
+- item subtotal;
+- shipping;
+- tax when applicable; and
+- marketplace fee or buyer protection fee if shown.
 
-- a deposit deadline;
-- the assigned hub or locker; and
-- deposit instructions.
+### 4. Seller Fulfillment
 
-The owner confirms when the book has been deposited.
+After payment capture, the listing becomes reserved or sold and is removed from
+normal purchase availability. The seller:
 
-### 4. Hub Processing
+- accepts or has an order automatically confirmed;
+- packages the book;
+- purchases or uploads a label;
+- enters tracking; and
+- marks the shipment dispatched.
 
-An operator scans the unique copy identifier and:
+### 5. Delivery and Acceptance
 
-- verifies the book;
-- checks its condition;
-- assigns it to the borrower's destination locker; and
-- records the next exchange batch.
+The buyer tracks the shipment and confirms receipt. If the item is materially
+not as described, the buyer opens a return/dispute case within the configured
+window.
 
-### 5. Pickup
+### 6. Payout and Feedback
 
-The borrower receives:
-
-- a ready-for-pickup notification;
-- locker details;
-- a pickup expiration time; and
-- a pickup code when locker hardware supports it.
-
-Collecting the book starts the loan period.
-
-### 6. Reading and Renewal
-
-The borrower can:
-
-- view the due date;
-- receive reminders; and
-- request one renewal when nobody is waiting for the title.
-
-### 7. Return
-
-The borrower receives a return instruction and deposits the book in an approved locker. After hub processing, the copy is:
-
-- assigned to the next borrower; or
-- routed back to its owner.
+After receipt confirmation or a successful carrier-delivery period, BookNook
+creates a seller payout according to the payout schedule. The buyer and seller
+can leave ratings and platform-appropriate feedback.
 
 ## Core Rules
 
-- A physical copy has one unique identifier.
-- ISBN data identifies a title, not an individual copy.
-- One copy cannot have multiple active reservations or loans.
-- Every custody transition is recorded.
-- Owners keep ownership of their books.
-- A borrower must return or resolve an overdue book before borrowing again.
-- Requests expire when the member does not collect the book by the deadline.
-- The system records condition at selected custody checkpoints.
-- Owners may pause lending or request recall of a book.
-- Recalled books finish their current loan before returning to the owner unless an administrator resolves an exception.
+- A listing represents one physical copy.
+- ISBN data identifies a title or edition candidate, not a physical copy.
+- Only an active seller can create listings.
+- A listing has one owner and cannot be purchased more than once.
+- Price and shipping totals are immutable in an accepted order.
+- A checkout must verify listing availability before creating an order.
+- Payment capture and order creation must commit atomically.
+- Every order state change is recorded in an append-only audit or event log.
+- Seller and buyer identity is never exposed beyond the approved public profile.
+- An item can be disputed only after an applicable order is present.
+- Shipping methods and fees are snapshots in the order.
+- A refund reverses or partially reverses the captured payment.
 
-## Copy Lifecycle
+## Listing and Order Lifecycle
+
+### Listing
 
 ```text
-Draft
-  → Available
-  → Awaiting owner deposit
-  → At hub
-  → Assigned to route
-  → Ready for pickup
-  → With borrower
-  → Awaiting return
-  → Returned to hub
-  → Returning to owner
-  → Available
+Draft → Active → Reserved → Sold
+                  ↓
+                Removed
 ```
 
 Exception states include:
 
-- deposit overdue;
-- pickup expired;
-- loan overdue;
-- lost;
-- damaged;
-- disputed; and
-- unavailable.
+- out of stock;
+- unavailable;
+- suspended;
+- under review; and
+- deleted.
 
-## Contribution Credits
+### Order
 
-The MVP can test a lightweight contribution system:
+```text
+Payment pending
+  → Paid
+  → Awaiting shipment
+  → Shipped
+  → In transit
+  → Delivered
+  → Receipt confirmed
+  → Completed
+```
 
-- a member earns one credit after a requested book is deposited;
-- a member spends one credit when starting a loan;
-- an additional credit may be earned after a completed, successful loan; and
-- administrators can configure a small negative-balance allowance for new members.
+Exception states include:
 
-Credits are not currency. They cannot be sold, withdrawn, or exchanged for money.
+- payment failed;
+- canceled;
+- return requested;
+- return approved;
+- returned;
+- refunded;
+- partially refunded; and
+- disputed.
+
+## Condition Model
+
+The MVP should use consistent condition labels:
+
+- Like New;
+- Very Good;
+- Good;
+- Acceptable; and
+- Poor.
+
+Listing details should allow:
+
+- at least one exterior photo;
+- edition and format;
+- dust-jacket or binding information;
+- notes for markings, writing, damage, or missing materials; and
+- a clear statement when the item is ex-library or has a former owner.
 
 ## Trust and Safety
 
 The MVP should include:
 
-- verified email;
-- clear community rules;
-- member suspension;
-- maximum active loans;
-- borrowing restrictions for overdue members;
-- condition photos at key handoffs;
-- an event audit trail;
-- privacy-preserving member information;
-- abuse/reporting controls; and
-- an operator-only process for disputed transitions.
+- verified email and optional two-factor authentication;
+- transparent marketplace and payout policies;
+- seller ratings and completed-sale count;
+- listing and seller reports;
+- photo evidence for disputes;
+- maximum order or withdrawal limits where required;
+- payment-provider fraud controls;
+- no sensitive payment data in application storage;
+- privacy-preserving shipping address access; and
+- immutable audit records for refunds and administrative corrections.
 
 ## MVP Scope
 
 ### Included
 
-- Registration and member profiles
-- Preferred locker selection
-- ISBN lookup and manual book entry
-- Personal book catalog
-- Search and discovery
-- Requests and queues
-- Copy lifecycle and custody events
-- Hub operator workflow
-- Locker assignments
-- Notifications by email
-- Loan reminders and renewals
-- Contribution credits
-- Issue reporting
+- Registration and profile management
+- ISBN lookup and manual listing entry
+- Listing images
+- Marketplace search and filters
+- Favorites
+- Cart and direct checkout
+- Payment-provider integration
+- Order and shipment status
+- Carrier tracking
+- Returns and disputes
+- Seller dashboard and payout summary
+- Ratings and reports
 - Basic administration and metrics
+- Email notifications
 
 ### Excluded
 
 - Native mobile applications
-- Money, deposits, subscriptions, or payouts
-- Home delivery
-- Commercial book listings
-- Book purchasing
-- Chat or social feeds
-- Reviews and public discussions
-- Recommendation engine
-- Multi-city routing
-- Automatic locker hardware integration
-- Dynamic pricing
-- Automated identity verification
+- Auctions or bidding
+- In-app real-time chat
+- International shipping in the first pilot
+- Subscription plans
+- Wholesale inventory or bulk listings
+- Digital or audiobook sales
+- Direct peer-to-peer payouts
+- Dynamic or negotiated pricing
+- On-platform advertising
+- Automatic identity verification
+- Advanced recommendation engines
 
 ## Pilot Success Criteria
 
 After six to eight weeks, the pilot should evaluate:
 
-- at least 20 active members;
-- at least 100 cataloged copies;
-- at least 80% successful pickup rate;
-- at least 90% on-time return rate;
-- fewer than 5% damaged or disputed exchanges;
-- no unresolved custody discrepancies;
-- average operator time per exchange;
-- repeat use by at least 50% of borrowers; and
-- qualitative member satisfaction.
+- at least 200 active listings;
+- at least 100 completed sales;
+- at least 85% of shipped orders with valid tracking;
+- fewer than 5% dispute or return rates;
+- fewer than 2% payment failures;
+- median time from sale to shipment;
+- median time from shipment to delivery;
+- repeat purchase and repeat seller rates; and
+- qualitative listing accuracy and trust feedback.
 
 ## Main Risks
 
-### Operational Cost
+### Listing Quality
 
-Physical collection, sorting, routing, and exception handling may cost more than software operations. The pilot must measure handling time per book.
+Sparse descriptions or poor photos reduce buyer confidence. ISBN lookup,
+required condition fields, and photo evidence should improve consistency.
 
-### Book Loss and Damage
+### Seller Fulfillment
 
-Condition evidence, clear ownership rules, and a predictable dispute process are required from the start.
+Slow or untracked shipping creates disputes. Shipping deadlines and reminders
+are required in the MVP.
 
-### Unbalanced Supply
+### Fraud and Not-As-Described Claims
 
-Contributed books may not match local demand. The catalog should measure requested-but-unavailable titles.
+Payments, payout holds, return evidence, ratings, and strong audit logs reduce
+risk but do not eliminate it.
 
-### Low Participation
+### Payment and Tax Complexity
 
-Members must see enough relevant books to make depositing their own books worthwhile.
+Payment capture, fees, refunds, tax, and payout reconciliation should use
+provider-supported primitives and be treated as externally integrated systems.
 
-### Locker Constraints
+### Marketplace Supply
 
-Locker capacity, availability, compartment size, and pickup expiration can become bottlenecks.
+Supply may be concentrated in popular titles. Search demand and category
+coverage should guide onboarding and promotions.
 
-### Owner Trust
+### Shipping Costs
 
-Owners need visibility into a copy's location and a reliable path to recall it.
+Unexpected shipping cost is a major purchase deterrent. Buyers must see total
+cost before payment, and sellers need clear carrier/packaging estimates.
 
 ## Open Product Questions
 
-- What is the standard loan period: 14, 21, or 30 days?
-- Does a new member need to contribute a book before borrowing?
-- How many active loans are allowed?
-- Should owners approve every reservation or enable automatic lending?
-- How long does a pickup remain in a locker?
-- Can a book travel directly from one borrower to the next?
-- Who pays for normal wear versus significant damage?
-- How many overdue warnings are allowed before suspension?
-- Which credit model produces fair participation without feeling restrictive?
-- Should the first pilot use existing parcel lockers or a manually managed storage point?
+- Which payment and payout provider should be used?
+- Should the MVP support a single shipping profile or multiple methods?
+- Which country and tax rules launch first?
+- How long is the seller ship deadline?
+- How long is the buyer acceptance window?
+- Which fee model is used: seller commission, buyer fee, or both?
+- Should buyers be required to add a credit card or be redirected to checkout?
+- How are marketplace fees and tax shown in the order?
+- What evidence is required for a not-as-described dispute?
+- What rating is visible only after the sale completes?
 
 ## Working Name
 
@@ -318,8 +362,6 @@ Owners need visibility into a copy's location and a reliable path to recall it.
 
 - domain and social-handle availability;
 - trademark conflicts;
-- app-store name conflicts; and
-- confusion with Barnes & Noble's Nook brand.
-
-Potential alternatives include BookRelay, ShelfLoop, and NeighborShelf.
-
+- app-store name conflicts;
+- seller/buyer terminology; and
+- confusion with existing library or lending products.

@@ -7,11 +7,11 @@ import { usePreferences, type AppLocale, type AppTheme } from "./preferences-con
 
 const copy = {
   en: {
-    description: "A neighborhood library for sharing books and stronger communities.",
+    description: "A used-book marketplace for fair prices and trusted exchanges.",
     explore: "Explore",
-    myBooks: "My books",
+    myBooks: "Sell a book",
     profile: "Profile",
-    rights: "Built for neighborhood book sharing.",
+    rights: "Built for used-book marketplaces.",
     language: "Language",
     theme: "Theme",
   },
@@ -77,8 +77,8 @@ export function Footer() {
 
         <Flex gap={{ base: 6, md: 10 }} direction={{ base: "column", sm: "row" }} align={{ base: "start", sm: "center" }}>
           <Flex gap={4} fontSize="sm" color="var(--muted)">
-            <Link href="/app/discover">{text.explore}</Link>
-            <Link href="/app/my-books">{text.myBooks}</Link>
+            <Link href="/search">{text.explore}</Link>
+            <Link href="/app/seller/listings/new">{text.myBooks}</Link>
             <Link href="/app/profile">{text.profile}</Link>
           </Flex>
 
