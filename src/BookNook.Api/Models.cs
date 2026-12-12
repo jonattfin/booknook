@@ -1,34 +1,13 @@
-public enum CopyState
-{
-    Draft,
-    Available,
-    AwaitingOwnerDeposit,
-    AtHub,
-    AssignedToRoute,
-    ReadyForPickup,
-    WithBorrower,
-    AwaitingReturn,
-    ReturnedToHub,
-    ReturningToOwner,
-    Unavailable,
-    DepositOverdue,
-    PickupExpired,
-    LoanOverdue,
-    Lost,
-    Damaged,
-    Disputed
-}
-
 public sealed record Member(
     string Id,
     string DisplayName,
     string Email,
     string Role,
     string Status,
-    string PreferredLockerId,
-    int CreditBalance,
-    int ActiveLoanCount,
-    int CopyCount);
+    string StorefrontName,
+    int SalesCount,
+    int PurchaseCount,
+    decimal Rating);
 
 public sealed record BookTitle(
     string Id,
@@ -39,63 +18,48 @@ public sealed record BookTitle(
     string Language,
     int PublicationYear,
     string CoverColor,
-    int AvailableCopies,
-    int QueueLength);
+    int ActiveListingCount);
 
-public sealed record BookCopy(
+public sealed record Listing(
     string Id,
-    string Code,
     string TitleId,
-    string OwnerId,
+    string SellerId,
+    string Format,
     string Condition,
-    CopyState State,
-    string Location,
-    bool LendingAvailable,
-    string? Notes,
-    string? LibraryId);
-
-public sealed record Reservation(
-    string Id,
-    string MemberId,
-    string TitleId,
-    string? CopyId,
     string Status,
-    int? QueuePosition,
-    string? Deadline);
+    string Description,
+    IReadOnlyList<string> Defects,
+    int PriceMinor,
+    string Currency,
+    decimal ShippingMinor,
+    int ImageCount,
+    string CreatedAt);
 
-public sealed record Loan(
+public sealed record Order(
     string Id,
-    string CopyId,
-    string BorrowerId,
-    string StartDate,
-    string DueDate,
-    int RenewalCount,
-    string Status);
+    string BuyerId,
+    string SellerId,
+    string ListingId,
+    string ListingTitleSnapshot,
+    int ItemSubtotalMinor,
+    int ShippingMinor,
+    int TotalMinor,
+    string Currency,
+    string Status,
+    string PaymentReference,
+    string TrackingNumber,
+    string Carrier,
+    string CreatedAt);
 
-public sealed record Locker(
+public sealed record Dispute(
     string Id,
-    string Name,
-    string Address,
-    int Capacity,
-    int Occupancy,
-    string Status);
-
-public sealed record CustodyEvent(
-    string Id,
-    string CopyId,
-    string Type,
-    string Actor,
-    string Location,
-    string Timestamp,
-    string? Notes);
-
-public sealed record Issue(
-    string Id,
-    string CopyId,
+    string OrderId,
+    string ReporterId,
     string Category,
     string Status,
-    string Severity,
     string Description,
+    string ResolutionNote,
+    int RefundMinor,
     string CreatedAt);
 
 public sealed record Notification(
@@ -105,22 +69,18 @@ public sealed record Notification(
     bool Read,
     string Href);
 
-public sealed record PilotMetric(
+public sealed record MarketplaceMetric(
     string Period,
     int ActiveMembers,
-    int CatalogedCopies,
-    int SuccessfulPickups,
-    int OnTimeReturns,
-    decimal DisputedPercent,
-    decimal OperatorMinutes,
-    int RepeatBorrowers);
+    int ActiveListings,
+    int CompletedSales,
+    decimal CheckoutConversion,
+    decimal PaymentFailurePercent,
+    decimal DisputePercent);
 
-public sealed record RequestBookPayload(Reservation Reservation, BookCopy? AssignedCopy);
-public sealed record City(string Id, string Name, string Region, string Country);
-public sealed record Library(string Id, string CityId, string Name, string Address, string Status);
-public sealed record BookSearchPage(
-    IReadOnlyList<BookTitle> Items,
+public sealed record ListingSearchPage(
+    IReadOnlyList<Listing> Items,
     int TotalCount,
-    int Page,
-    int PageSize,
+    int Limit,
+    int Offset,
     bool HasNextPage);

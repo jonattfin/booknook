@@ -1,26 +1,9 @@
 namespace BookNook.Api.Tests;
 
-using BookNook.Application;
-using BookNook.Application.Features.Catalog;
-using FluentValidation;
 using BookNook.Infrastructure;
-using BookNook.Domain;
 
 public class BookNookStoreTests
 {
-    [Fact]
-    public async Task FluentValidationRejectsInvalidSearchLimit()
-    {
-        var context = BookNookDbContext.CreateInMemory();
-        var unitOfWork = new EfUnitOfWork(context);
-        var validator = new SearchBooksQueryValidator();
-
-        var result = await validator.ValidateAsync(new SearchBooksQuery(null, null, null, Limit: 101));
-
-        Assert.False(result.IsValid);
-        Assert.Contains(result.Errors, error => error.PropertyName == "Limit");
-    }
-
     [Fact]
     public void CanceledRequestDoesNotExecuteStoreOperation()
     {
@@ -29,68 +12,57 @@ public class BookNookStoreTests
         cancellation.Cancel();
 
         Assert.Throws<OperationCanceledException>(() =>
-            store.SearchBooks(new SearchBooksInput(), cancellation.Token));
+            store.SearchListings(new SearchListingsInput(), cancellation.Token));
     }
 
     [Fact]
-    public void StartupSeedsEntityFrameworkDatabase()
+    public void StartupSeedsMarketplaceEntities()
     {
         var store = new BookNookStore();
 
-        Assert.Equal(5, store.Context.Members.Count());
-        Assert.Equal(12, store.Context.Titles.Count());
-        Assert.Equal(12, store.Context.Copies.Count());
-        Assert.Equal(3, store.Context.Lockers.Count());
+        Assert.Equal(4, store.Context.Members.Count());
+        Assert.Equal(6, store.Context.Titles.Count());
+        Assert.Equal(5, store.Context.Listings.Count());
+        Assert.Equal(2, store.Context.Orders.Count());
     }
 
     [Fact]
-    public void SearchBooksFiltersByTitleAndLanguage()
+    public void SearchListingsFiltersByTitleAndActiveStatus()
     {
         var store = new BookNookStore();
 
-        var results = store.SearchBooks(new SearchBooksInput(Query: "Martian", Language: "English"));
+        var results = store.SearchListings(new SearchListingsInput(Query: "Martian"));
 
-        Assert.Single(results.Items);
-        Assert.Equal("The Martian", results.Items[0].Title);
-        Assert.Equal(1, results.TotalCount);
+        Assert.Equal(2, results.Items.Count);
+        Assert.Equal("listing-1", results.Items[0].Id);
+        Assert.Equal(2, results.TotalCount);
     }
 
     [Fact]
-    public void RequestBookRejectsOverdueBorrower()
+    public void CreateAndPublishListingCreatesSellerInventory()
     {
         var store = new BookNookStore();
+        var listing = store.CreateListing(new CreateListingInput(
+            "9780307887436", null, null, null, null, null,
+            "Paperback", "Good", "Clean used copy", null, 1499, "USD", 499, 2));
 
-        Assert.Throws<HotChocolate.GraphQLException>(
-            () => store.RequestBook(new RequestBookInput("title-1")));
+        Assert.Equal("Draft", listing.Status);
+
+        var published = store.PublishListing(new ListingIdInput(listing.Id));
+        Assert.Equal("Active", published.Status);
+        Assert.Contains(store.GetMyListings(), x => x.Id == listing.Id);
     }
 
     [Fact]
-    public void RequestRenewalRejectsLimitReachedLoan()
+    public void CheckoutReservesAndSellsListing()
     {
         var store = new BookNookStore();
 
-        Assert.Throws<HotChocolate.GraphQLException>(
-            () => store.RequestRenewal(new RequestRenewalInput("loan-2")));
-    }
+        var order = store.CreateCheckout(new CreateCheckoutInput(
+            "listing-1", "address-1", "shipping-1", "checkout-test"));
 
-    [Fact]
-    public void AddBookCopyCreatesKnownTitleCopy()
-    {
-        var store = new BookNookStore();
-
-        var copy = store.AddBookCopy(new AddBookCopyInput(
-            "9780307887436",
-            null,
-            null,
-            null,
-            null,
-            null,
-            "Good",
-            true,
-            "Home shelf"));
-
-        Assert.Equal("title-1", copy.TitleId);
-        Assert.Equal("member-1", copy.OwnerId);
-        Assert.Equal(CopyState.Draft, copy.State);
+        Assert.Equal("Paid", order.Status);
+        Assert.Equal("Sold", store.GetListing("listing-1")!.Status);
+        Assert.Equal(1798, order.TotalMinor);
     }
 }

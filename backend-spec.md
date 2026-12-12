@@ -2,14 +2,13 @@
 
 ## 1. Purpose
 
-This specification defines the MVP backend contract for the BookNook frontend.
-It provides the GraphQL queries and mutations needed by the current routes and
-replaces frontend mock data through a repository-compatible API boundary.
+This specification defines the MVP backend contract for the BookNook
+used-book marketplace. It replaces frontend mock data through a
+repository-compatible GraphQL API.
 
-The initial implementation uses deterministic in-memory state so the complete
-member, operator, and administrator workflows can be exercised locally. The
-contract is designed for a later PostgreSQL/EF Core implementation without
-changing GraphQL operation shapes.
+The initial implementation may use deterministic in-memory state. The contract
+must remain suitable for an EF Core/PostgreSQL implementation without changing
+operation shapes.
 
 ## 2. API
 
@@ -18,13 +17,13 @@ The API is served by ASP.NET Core and Hot Chocolate at `/graphql`.
 Conventions:
 
 - mutation inputs are object types;
-- mutations return domain entities or typed payloads;
-- expected failures are represented by GraphQL errors;
+- mutations return entities or typed payloads;
+- expected failures use typed GraphQL errors;
 - timestamps are ISO 8601 UTC strings;
 - GraphQL IDs are stable application IDs;
-- clients must not supply member, owner, borrower, or actor identity;
-- the development implementation derives the current member from the selected
-  deterministic development identity.
+- clients must not supply buyer, seller, or actor identity;
+- the current member is derived from the validated development or OIDC identity;
+- prices use integer minor units plus ISO 4217 currency code.
 
 ## 3. Queries
 
@@ -32,254 +31,287 @@ Conventions:
 type Query {
   health: String!
   me: Member!
-  book(id: ID!): BookTitle
-  searchBooks(input: SearchBooksInput): BookSearchPage!
-  cities: [City!]!
-  libraries(cityId: ID): [Library!]!
-  myCopies: [BookCopy!]!
-  myRequests: [Reservation!]!
-  myLoans: [Loan!]!
-  operatorWorkQueue: [BookCopy!]!
-  adminMetrics: [PilotMetric!]!
-  members: [Member!]!
-  lockers: [Locker!]!
-  issues: [Issue!]!
-  notifications: [Notification!]!
-  custodyEvents(copyId: ID!): [CustodyEvent!]!
+  title(id: ID!): BookTitle
+  listing(id: ID!): Listing
+  searchListings(input: SearchListingsInput): ListingSearchPage!
+  myFavorites: [Listing!]!
+  cart: Cart!
+  myOrders: [Order!]!
+  myListings: [Listing!]!
+  sellerOrders(input: SellerOrdersInput): OrderSearchPage!
+  sellerPayoutSummary: PayoutSummary!
+  dispute(id: ID!): Dispute
+  adminMetrics: [MarketplaceMetric!]!
+  members(input: MembersInput): MemberPage!
+  reports(input: ReportsInput): ReportPage!
+  disputes(input: DisputesInput): DisputePage!
 }
 ```
 
-### `searchBooks`
+### `searchListings`
 
 Supports:
 
 - `query`: title, author, or ISBN text;
-- `language`: exact language or `All`;
-- `sort`: `relevance`, `newest`, or `title`;
-- `limit` and `offset` for load-more behavior.
+- `condition`: single or multiple condition values;
+- `format`: hardcover, paperback, or ebook excluded;
+- `minPrice`, `maxPrice`;
+- `currency`;
+- `freeShipping`;
+- `sort`: `relevance`, `priceAsc`, `priceDesc`, or `newest`;
+- `limit` and `offset`.
 
-The result is a deterministic title list.
+The result contains `items`, `totalCount`, `limit`, `offset`, and `hasNextPage`.
+Search results are deterministic and the maximum page size is 100.
 
 ## 4. Mutations
 
 ```graphql
 type Mutation {
-  addBookCopy(input: AddBookCopyInput!): BookCopy!
-  setCopyAvailability(input: SetCopyAvailabilityInput!): BookCopy!
-  requestBook(input: RequestBookInput!): RequestBookPayload!
-  cancelReservation(input: CancelReservationInput!): Reservation!
-  confirmDeposit(input: ConfirmDepositInput!): BookCopy!
-  checkInAtHub(input: CheckInAtHubInput!): BookCopy!
-  confirmPickup(input: ConfirmPickupInput!): Loan!
-  confirmReturn(input: ConfirmReturnInput!): BookCopy!
-  requestRenewal(input: RequestRenewalInput!): Loan!
-  reportIssue(input: ReportIssueInput!): Issue!
   updateProfile(input: UpdateProfileInput!): Member!
+  createListing(input: CreateListingInput!): ListingPayload!
+  updateListing(input: UpdateListingInput!): ListingPayload!
+  publishListing(input: PublishListingInput!): Listing!
+  removeListing(input: RemoveListingInput!): Listing!
+  addFavorite(input: AddFavoriteInput!): Listing!
+  removeFavorite(input: RemoveFavoriteInput!): Listing!
+  addToCart(input: AddToCartInput!): Cart!
+  removeFromCart(input: RemoveFromCartInput!): Cart!
+  createCheckout(input: CreateCheckoutInput!): CheckoutPayload!
+  confirmCheckout(input: ConfirmCheckoutInput!): Order!
+  markOrderShipped(input: MarkOrderShippedInput!): Shipment!
+  confirmDelivery(input: ConfirmDeliveryInput!): Order!
+  requestReturn(input: RequestReturnInput!): ReturnRequest!
+  submitDisputeEvidence(input: SubmitDisputeEvidenceInput!): Dispute!
+  reportListing(input: ReportListingInput!): Report!
+  rateCompletedOrder(input: RateCompletedOrderInput!): Rating!
   updateMemberStatus(input: UpdateMemberStatusInput!): Member!
-  addOrUpdateLocker(input: AddOrUpdateLockerInput!): Locker!
-  setLockerStatus(input: SetLockerStatusInput!): Locker!
-  updateIssue(input: UpdateIssueInput!): Issue!
-  applyCustodyTransition(input: ApplyCustodyTransitionInput!): BookCopy!
+  updateListingStatus(input: UpdateListingStatusInput!): Listing!
+  updateDispute(input: UpdateDisputeInput!): Dispute!
+  refundOrder(input: RefundOrderInput!): RefundPayload!
 }
 ```
 
 ## 5. Input contracts
 
-### `AddBookCopyInput`
+### `CreateListingInput`
 
-- `isbn`: required title ISBN;
+- `isbn`: required title ISBN or edition identifier;
 - `title`: required when manual entry is used;
 - `authors`: string list;
 - `publisher`: optional;
 - `language`: optional;
 - `publicationYear`: optional;
-- `condition`: `New`, `Good`, `Fair`, or `Damaged`;
-- `lendingAvailable`: boolean;
-- `notes`: optional.
-- `cityId`: required city ID;
-- `libraryId`: required library ID belonging to `cityId`.
+- `edition`: optional;
+- `format`: `Hardcover`, `Paperback`, or `Other`;
+- `condition`: `LikeNew`, `VeryGood`, `Good`, `Acceptable`, or `Poor`;
+- `description`: optional;
+- `defects`: optional string list;
+- `imageIds`: optional;
+- `priceMinor`: integer;
+- `currency`: ISO 4217;
+- `shippingOptions`: configured shipping method list.
 
-Known ISBNs resolve against local seed metadata. Unknown ISBNs require manual
-title fields.
+Known ISBNs resolve against local metadata. Unknown ISBNs require manual title
+fields.
 
-### `SetCopyAvailabilityInput`
+### `UpdateListingInput`
 
-- `copyId`
-- `lendingAvailable`
+- `listingId`;
+- editable listing fields;
+- no buyer or seller identity input.
 
-An owner may pause or resume lending only for a copy they own. Active loans and
-reservations must prevent availability changes that would conflict with them.
+Only the seller may update an active or draft listing. Updates are forbidden
+after a listing is sold or reserved.
 
-### `RequestBookInput`
+### `PublishListingInput`
 
-- `titleId`
+- `listingId`.
 
-The backend allocates an eligible available copy or adds the member to the title
-queue. A member who already has an active reservation for the title receives a
-domain error. An overdue loan prevents a new request.
+The listing must have price, condition, at least one photo or approved no-photo
+exception, one shipping option, and a complete title.
 
-### `CancelReservationInput`
+### `RemoveListingInput`
 
-- `reservationId`
+- `listingId`;
+- `reason`: optional.
 
-Only the reserving member may cancel an active or ready reservation.
+Only an owner may remove an active listing. Reserved or sold listings require
+an order-specific cancellation or refund workflow.
 
-### `ConfirmDepositInput`
+### `AddToCartInput`
 
-- `copyId`
-- `notes`: optional
+- `listingId`;
+- `quantity`: fixed to 1 in the MVP.
 
-Only the owner may confirm a deposit. The copy moves from
-`Awaiting owner deposit` to `At hub`.
+### `CreateCheckoutInput`
 
-### `CheckInAtHubInput`
+- `idempotencyKey`;
+- `cartId`: optional;
+- `shippingAddressId`;
+- `shippingOptionId`.
 
-- `copyCode`
-- `condition`
-- `destinationLockerId`: optional
-- `notes`: optional
+The server revalidates all listings, recalculates totals, creates a
+payment-provider checkout, and reserves eligible listings.
 
-Only operators may check in copies. The copy is moved to `Assigned to route`
-when a destination is supplied, otherwise `At hub`.
+### `ConfirmCheckoutInput`
 
-### `ConfirmPickupInput`
+- `checkoutId`;
+- `paymentProviderReference`;
+- `idempotencyKey`.
 
-- `reservationId`
-- `lockerCode`: optional
+In production, provider confirmation is completed through signed webhooks.
+The GraphQL mutation must not accept arbitrary captured payment status.
 
-Only the reserving member may confirm pickup. The mutation creates a loan and
-transitions the copy to `With borrower`.
+### `MarkOrderShippedInput`
 
-### `ConfirmReturnInput`
+- `orderId`;
+- `carrier`;
+- `trackingNumber`;
+- `shippingService`: optional;
+- `labelId`: optional.
 
-- `loanId`
-- `condition`
-- `notes`: optional
+Only the seller may ship a paid order within the configured deadline.
 
-Only the borrower may confirm return. The copy moves to `Returned to hub`.
+### `ConfirmDeliveryInput`
 
-### `RequestRenewalInput`
+- `orderId`.
 
-- `loanId`
+Only the buyer may confirm delivery. The order enters completion or payout
+eligibility according to provider and marketplace rules.
 
-One renewal is allowed by the MVP rule, and the title must have no active
-waitlist.
+### `RequestReturnInput`
 
-### `ReportIssueInput`
+- `orderId`;
+- `reason`: `NotAsDescribed`, `WrongItem`, `Damaged`, or `Other`;
+- `description`;
+- `imageIds`: optional.
 
-- `copyId`
-- `category`: `Damage`, `Loss`, `Dispute`, `Overdue`, or `Other`;
-- `severity`: `Low`, `Medium`, or `High`;
-- `description`.
+The order must be delivered or in the marketplace return window.
 
-### `UpdateProfileInput`
+### `UpdateDisputeInput`
 
-- `displayName`
-- `email`
-- `preferredLockerId`
-- `notificationPreferences`
-- `communityRulesAcknowledged`
+- `disputeId`;
+- `status`: `Open`, `InReview`, `Resolved`, or `Rejected`;
+- `resolutionNote`;
+- `refundMinor`: optional.
 
-### `UpdateMemberStatusInput`
+Administrators may resolve disputes and issue controlled refunds.
 
-- `memberId`
-- `status`: `Active`, `Pending`, or `Suspended`
-- `auditNote`: optional
+### `RefundOrderInput`
 
-### `AddOrUpdateLockerInput`
+- `orderId`;
+- `amountMinor`: optional for partial refund;
+- `reason`;
+- `idempotencyKey`.
 
-- `id`: optional
-- `name`
-- `address`
-- `capacity`
-- `status`
-
-### `SetLockerStatusInput`
-
-- `lockerId`
-- `status`: `Active` or `Disabled`
-
-### `UpdateIssueInput`
-
-- `issueId`
-- `status`: `Open`, `In review`, or `Resolved`;
-- `auditNote`: optional
-- `assignee`: optional
+The refund amount cannot exceed the remaining refundable amount.
 
 ## 6. Domain rules
 
-- a title is catalog data shared by many copies;
-- a physical copy has one owner and one unique code;
-- a copy cannot have multiple active reservations or loans;
-- a borrower cannot request or renew while an overdue loan is unresolved;
-- one renewal is the MVP maximum;
-- reservation cancellation is allowed only before pickup;
-- custody mutations create append-only custody events;
-- state changes and related data updates commit atomically in PostgreSQL;
+- a listing represents one physical copy;
+- a title is shared bibliographic data;
+- an active listing can be reserved once and sold once;
+- checkout uses server-calculated totals;
+- listing status and order status transitions are deterministic;
+- an order snapshot cannot change after payment;
+- shipment requires a paid order and an authorized seller;
+- a refund cannot exceed the refundable payment balance;
+- payout eligibility requires delivery acceptance or policy window;
+- order, refund, dispute, and payout events are append-only;
+- state changes and related events commit atomically;
 - concurrent mutations use optimistic concurrency;
-- expected business failures are not internal exceptions.
+- expected business failures are typed domain errors.
 
 ## 7. Ownership and authorization
 
-Development roles are `member`, `operator`, and `administrator`.
+Development roles are `buyer`, `seller`, and `administrator`. A member may hold
+buyer and seller capabilities.
 
 Rules:
 
-- owners may alter their own copies;
-- borrowers may cancel their reservations and manage their loans;
-- operators may process hub custody actions;
-- administrators may correct members, lockers, and issues;
-- every administrative or custody correction adds an audit event.
+- sellers may alter only listings they own;
+- buyers may purchase and manage their own orders;
+- sellers may fulfill only their own orders;
+- private addresses are not returned outside order participants;
+- only administrators may suspend accounts or issue policy refunds;
+- every administrative correction adds an audit event.
 
-## 8. Persistence sequence
+## 8. Persistence
 
-The in-memory implementation is deliberately behind a `BookNookStore` service.
-The PostgreSQL implementation should replace that service with EF Core
-repositories and maintain the same GraphQL types.
+The in-memory implementation must remain behind a store or repository boundary.
+The PostgreSQL implementation replaces that boundary through EF Core.
 
 Required persisted aggregates:
 
 - members;
-- book titles;
-- book copies;
-- reservations;
-- loans;
-- custody events;
-- lockers;
-- issues;
+- book titles and editions;
+- listings;
+- listing images;
+- carts and favorites;
+- checkout sessions;
+- orders;
+- payments and provider events;
+- shipments;
+- return requests;
+- disputes;
+- refunds;
+- payouts;
+- ratings;
+- reports;
 - notifications;
-- pilot metrics.
-- cities;
-- libraries.
+- marketplace metrics.
 
-## 9. City and library scoping
+## 9. Pagination and search
 
-Cities and libraries are persisted separately and libraries belong to one city.
-Physical copies may belong to a library. Catalog search can be filtered by
-`cityId` or `libraryId`; filtering by both requires the library to belong to
-the selected city.
+Listing search uses offset pagination in the MVP. The maximum page size is 100.
+Search order must be stable and deterministic. Admin and seller order lists
+must use cursor pagination for production-scale use.
 
-## 10. Paginated search
+## 10. Integration requirements
 
-`searchBooks` returns a paginated result containing `items`, `totalCount`,
-`page`, `pageSize`, and `hasNextPage`. Pagination uses `limit` and `offset`;
-the maximum page size is 100. Search results remain deterministic and preserve
-the existing relevance, newest, and title sort options.
+### Payment provider
 
-## 11. Entity Framework implementation
+- signed webhooks;
+- idempotency keys;
+- hosted checkout or provider tokens;
+- no raw card details;
+- provider-neutral persisted references;
+- explicit mapping of provider event to order state.
 
-The local persistence implementation uses `Microsoft.EntityFrameworkCore.InMemory`
-through `BookNookDbContext`. Startup creates a named in-memory database and
-`BookNookSeed.Seed` populates all required aggregate sets deterministically.
-The seed is idempotent and runs before GraphQL requests become available.
+### Shipping provider
 
-Persistence is exposed through `IRepository<TEntity>` and `IUnitOfWork`.
-`EfRepository<TEntity>` adapts EF Core `DbSet<TEntity>` operations and
-`EfUnitOfWork` owns one database transaction boundary. The application uses
-MediatR request handlers for catalog and borrowing queries/commands; GraphQL
-resolvers remain a transport adapter over the application boundary.
+- address validation;
+- shipping-rate or label operations behind an interface;
+- tracking status normalization;
+- no provider-specific fields in the domain model.
 
-Infrastructure implementation classes live in `BookNook.Infrastructure`.
-The PostgreSQL provider must replace the in-memory provider without changing
-entity keys, repository contracts, MediatR request types, or GraphQL operation
-shapes.
+### ISBN provider
+
+- manual-entry fallback;
+- normalized bibliographic data;
+- cached title metadata;
+- no failed lookup as a listing-failure dependency.
+
+## 11. Testing
+
+Domain tests cover:
+
+- listing lifecycle;
+- checkout totals;
+- listing reservation;
+- order lifecycle;
+- refund limits;
+- dispute transitions;
+- payout eligibility; and
+- shipping deadlines.
+
+Integration tests cover:
+
+- EF mappings and migrations;
+- atomic checkout;
+- optimistic concurrency;
+- signed webhook handling;
+- payment idempotency;
+- refund constraints; and
+- PostgreSQL search behavior.

@@ -1,7 +1,8 @@
 # BookNook
 
-BookNook is a neighborhood book-sharing application for cataloging owned copies,
-coordinating reservations and custody transfers, and operating exchange hubs.
+BookNook is a peer-to-peer marketplace for buying and selling used books.
+Sellers create copy-level listings with condition, price, photos, and shipping
+details. Buyers search, purchase, track, receive, and optionally return books.
 
 ## Architecture
 
@@ -19,6 +20,8 @@ for the product scope and implementation design.
 
 See [frontend-spec.md](./frontend-spec.md) for the frontend-only MVP route,
 component, mock-data, and implementation specification.
+
+See [backend-spec.md](./backend-spec.md) for the marketplace GraphQL contract.
 
 ## Local development
 

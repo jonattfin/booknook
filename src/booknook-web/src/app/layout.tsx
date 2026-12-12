@@ -17,7 +17,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "BookNook",
-  description: "Your bookshelf becomes part of the neighborhood library.",
+  description: "Buy and sell used books with clear condition, price, and shipping.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

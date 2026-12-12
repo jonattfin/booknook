@@ -17,16 +17,11 @@ public interface IUnitOfWork
 {
     IRepository<MemberEntity> Members { get; }
     IRepository<BookTitleEntity> Titles { get; }
-    IRepository<BookCopyEntity> Copies { get; }
-    IRepository<ReservationEntity> Reservations { get; }
-    IRepository<LoanEntity> Loans { get; }
-    IRepository<LockerEntity> Lockers { get; }
-    IRepository<CustodyEventEntity> CustodyEvents { get; }
-    IRepository<IssueEntity> Issues { get; }
+    IRepository<ListingEntity> Listings { get; }
+    IRepository<OrderEntity> Orders { get; }
+    IRepository<DisputeEntity> Disputes { get; }
     IRepository<NotificationEntity> Notifications { get; }
-    IRepository<PilotMetricEntity> Metrics { get; }
-    IRepository<CityEntity> Cities { get; }
-    IRepository<LibraryEntity> Libraries { get; }
+    IRepository<MarketplaceMetricEntity> Metrics { get; }
     Task<int> CommitAsync(CancellationToken cancellationToken = default);
     int Commit();
 }

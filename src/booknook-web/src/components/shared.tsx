@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { Box, Button, Flex, Heading, Text } from "@chakra-ui/react";
 import type { ReactNode } from "react";
-import type { CopyState } from "@/types";
 
 export function PageHeader({ title, description, action }: { title: string; description?: string; action?: ReactNode }) {
   return (
@@ -27,25 +26,6 @@ export function EmptyState({ title, description, href, action = "Browse books" }
   );
 }
 
-export function CopyStatusBadge({ state }: { state: CopyState }) {
-  const warning = ["Deposit overdue", "Pickup expired", "Loan overdue", "Lost", "Damaged", "Disputed"].includes(state);
-  const success = ["Available", "Ready for pickup", "Returned to hub"].includes(state);
-  const waiting = ["Awaiting owner deposit", "Awaiting return"].includes(state);
-  const palette = warning ? "red" : success ? "green" : waiting ? "yellow" : state === "Unavailable" || state === "Draft" ? "gray" : "blue";
-  return <Box as="span" px={3} py={1} borderRadius="full" bg={`${palette}.subtle`} color={`${palette}.fg`} fontSize="xs" fontWeight="bold">{state}</Box>;
-}
-
-export function DueDateWarning({ dueDate }: { dueDate: string }) {
-  const due = new Date(dueDate);
-  const today = new Date("2026-12-11T12:00:00Z");
-  const overdue = due < today;
-  const soon = !overdue && due.getTime() - today.getTime() < 3 * 24 * 60 * 60 * 1000;
-  return (
-    <Text fontSize="sm" color={overdue ? "red.600" : soon ? "orange.600" : "fg.muted"} fontWeight={overdue || soon ? "bold" : "normal"}>
-      {overdue ? "Overdue" : soon ? "Due soon" : "Due"}: {due.toLocaleDateString()}
-    </Text>
-  );
-}
 
 export function StatusTimeline({ events }: { events: { type: string; location: string; timestamp: string; notes?: string }[] }) {
   return (

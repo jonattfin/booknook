@@ -2,18 +2,21 @@
 
 ## 1. Architecture Goals
 
-BookNook is a web-first application designed to support a small operational pilot while leaving room for future multi-neighborhood deployment.
+BookNook is a web-first marketplace for used books. It should support reliable
+listing creation, checkout, order fulfillment, payment, shipping, returns,
+refunds, and administration.
 
 The architecture should prioritize:
 
-- explicit inventory and custody state;
-- maintainable domain rules;
+- explicit listing and order state;
+- maintainable commerce domain rules;
 - end-to-end type safety where practical;
 - simple local development;
 - reliable PostgreSQL transactions;
+- payment-provider idempotency;
 - a responsive web interface;
 - GraphQL as the application API; and
-- observability and auditability for physical exchanges.
+- observability and auditability for transactions.
 
 ## 2. Technology Stack
 
@@ -27,17 +30,21 @@ The architecture should prioritize:
 | Business language | C# |
 | Persistence | PostgreSQL |
 | Data access | Entity Framework Core |
-| Authentication | OpenID Connect provider, chosen during setup |
-| Testing | xUnit, test containers, Playwright, and Vitest |
+| Authentication | OpenID Connect provider |
+| Payments | PCI-compliant external payment provider |
+| Carrier data | Abstracted carrier or shipping-label provider |
+| Testing | xUnit, Testcontainers, Playwright, and Vitest |
 | Deployment | Aspire-compatible container hosting |
 
 ## 3. Proposed Repository Layout
 
 ```text
 booknook/
-├── BookNook.sln
+├── BookNook.slnx
 ├── project-idea.md
 ├── architecture.md
+├── backend-spec.md
+├── frontend-spec.md
 ├── src/
 │   ├── BookNook.AppHost/
 │   ├── BookNook.ServiceDefaults/
@@ -54,242 +61,171 @@ booknook/
     └── booknook-web-e2e/
 ```
 
-### Project Responsibilities
+## 4. Project Responsibilities
 
-#### `BookNook.AppHost`
+### `BookNook.AppHost`
 
-.NET Aspire orchestration for:
+.NET Aspire orchestration for PostgreSQL, the GraphQL API, the Next.js
+application, migrations, and optional local supporting services.
 
-- PostgreSQL;
-- the GraphQL API;
-- the Next.js application;
-- migrations during local development; and
-- optional supporting services.
+### `BookNook.ServiceDefaults`
 
-#### `BookNook.ServiceDefaults`
+Shared health checks, OpenTelemetry, service discovery, logging, resilience,
+and environment configuration.
 
-Shared service configuration for:
+### `BookNook.Api`
 
-- health checks;
-- OpenTelemetry;
-- service discovery;
-- logging;
-- resilience; and
-- common environment configuration.
+The ASP.NET Core host containing the Hot Chocolate schema, GraphQL operations,
+authentication, authorization policies, and application use-case integration.
 
-#### `BookNook.Api`
+### `BookNook.Application`
 
-The ASP.NET Core host containing:
+Use-case-oriented commands and queries, validation, input/output models,
+transaction boundaries, and domain-operation orchestration.
 
-- Hot Chocolate schema;
-- GraphQL queries, mutations, and subscriptions;
-- authentication middleware;
-- authorization policies;
-- API configuration; and
-- integration with application use cases.
+### `BookNook.Domain`
 
-#### `BookNook.Application`
+Framework-independent marketplace logic:
 
-Use-case-oriented code:
+- listing and order aggregates;
+- condition and shipping value objects;
+- listing/order state transitions;
+- cart and checkout rules;
+- payment and refund events;
+- dispute rules; and
+- repository abstractions.
 
-- commands and queries;
-- input/output models;
-- application services;
-- validation;
-- transaction boundaries; and
-- orchestration of domain operations.
-
-#### `BookNook.Domain`
-
-Framework-independent domain logic:
-
-- aggregate roots and entities;
-- value objects;
-- state-transition rules;
-- domain events;
-- repository abstractions; and
-- business errors.
-
-#### `BookNook.Infrastructure`
+### `BookNook.Infrastructure`
 
 Technical integrations:
 
-- EF Core `DbContext`;
-- PostgreSQL mappings and migrations;
-- repository implementations;
+- EF Core mappings and migrations;
+- payment-provider adapter;
+- shipping/carrier adapter;
 - ISBN metadata adapter;
-- email provider;
-- locker abstraction; and
-- background job infrastructure if required.
+- image and file storage adapter;
+- email provider; and
+- background job infrastructure.
 
-#### `BookNook.Contracts`
+BookNook must not couple the domain model to a payment or carrier SDK.
 
-Shared transport contracts where needed. It should not become a duplicate of GraphQL or domain models.
+### `BookNook.Contracts`
 
-#### `booknook-web`
+Shared transport contracts where needed. It should not duplicate GraphQL or
+domain models.
 
-The Next.js and TypeScript application using:
+### `booknook-web`
 
-- Next.js App Router;
-- Chakra UI;
-- Apollo Client;
-- GraphQL-generated TypeScript types;
-- frontend validation; and
-- responsive member and operator experiences.
+The Next.js and TypeScript application using App Router, Chakra UI, Apollo
+Client, GraphQL-generated types, and responsive buyer/seller/admin experiences.
 
-## 4. Application Style
+## 5. Application Style
 
-The MVP should use a modular monolith rather than separate deployable microservices.
+Use a modular monolith for the MVP:
 
-Suggested domain modules:
-
-- Identity and membership
-- Catalog
-- Reservations
-- Loans
-- Inventory and custody
-- Hubs and lockers
-- Contributions
-- Notifications
+- Identity and profiles
+- Catalog and editions
+- Listings
+- Search and favorites
+- Cart and checkout
+- Orders
+- Payments
+- Shipping
+- Returns and disputes
+- Seller payouts
+- Ratings and reports
 - Administration
 
-Modules share one API deployment and one PostgreSQL database during the MVP, but ownership and dependencies should remain explicit. This provides transactional consistency without the operational overhead of distributed services.
+Modules share one API deployment and one PostgreSQL database during the MVP,
+but ownership and dependencies remain explicit. This provides transactional
+consistency without distributed-service overhead.
 
-## 5. Frontend Architecture
+## 6. Frontend Architecture
 
 ### Rendering
 
-Use Next.js App Router with server and client components intentionally:
-
-- Server components for static shells, metadata, and initial data where authentication permits.
+- Server components for static shells, metadata, and initial public data.
 - Client components for interactive GraphQL operations and mutation-heavy screens.
-- Route layouts for member, operator, and administrator areas.
+- Route layouts for public, buyer, seller, and administrator areas.
 
-The MVP can run Apollo Client primarily in the browser. Server-side GraphQL access may be introduced for authenticated initial rendering if the team adopts a clear session and cookie strategy.
-
-### Chakra UI
-
-Create a small design system using Chakra UI tokens:
-
-- brand colors;
-- typography;
-- spacing;
-- radii;
-- status colors; and
-- component variants.
-
-The system should include reusable components for:
-
-- book cards;
-- availability badges;
-- copy condition;
-- empty states;
-- scan inputs;
-- status timelines;
-- due-date warnings; and
-- confirmation dialogs.
-
-### Apollo Client
-
-Apollo Client should:
-
-- use a normalized in-memory cache;
-- use generated operation types;
-- define stable GraphQL IDs;
-- invalidate or update affected entities after mutations;
-- surface GraphQL errors consistently; and
-- handle expired authentication sessions explicitly.
-
+Apollo Client should normalize in-memory state, use generated operation types,
+update affected entities after mutations, and handle authentication expiration.
 Avoid duplicating server state in custom global stores.
 
-### Frontend Route Groups
+### Frontend Routes
 
 ```text
 /
 ├── /login
 ├── /onboarding
+├── /search
+├── /books/[titleId]
+├── /listings/[listingId]
 └── /app
-    ├── /discover
-    ├── /my-requests
-    ├── /my-loans
-    ├── /my-books
+    ├── /cart
+    ├── /checkout
+    ├── /orders
+    ├── /orders/[orderId]
+    ├── /favorites
+    ├── /seller
+    │   ├── /listings
+    │   ├── /listings/new
+    │   ├── /listings/[listingId]
+    │   ├── /orders
+    │   └── /payouts
     ├── /profile
-    └── /operator
-        ├── /check-in
-        ├── /routes
-        ├── /locker-loading
-        └── /exceptions
+    └── /admin
+        ├── /metrics
+        ├── /members
+        ├── /listings
+        ├── /orders
+        └── /disputes
 ```
 
-## 6. GraphQL API Architecture
+## 7. GraphQL API Architecture
 
-Hot Chocolate is the primary application interface for the web application.
-
-### GraphQL Schema Areas
+### Illustrative Schema Areas
 
 ```graphql
 type Query {
   me: Member
-  book(id: ID!): BookTitle
-  searchBooks(input: SearchBooksInput!): BookSearchResult!
-  myCopies: [BookCopy!]!
-  myRequests: [Reservation!]!
-  myLoans: [Loan!]!
-  operatorWorkQueue: OperatorWorkQueue!
+  listing(id: ID!): Listing
+  searchListings(input: SearchListingsInput!): ListingSearchResult!
+  myListings: [Listing!]!
+  myOrders: [Order!]!
+  sellerOrders: [Order!]!
+  cart: Cart!
+  adminMetrics: [MarketplaceMetric!]!
 }
 
 type Mutation {
-  addBookCopy(input: AddBookCopyInput!): AddBookCopyPayload!
-  setCopyAvailability(input: SetCopyAvailabilityInput!): BookCopy!
-  requestBook(input: RequestBookInput!): RequestBookPayload!
-  cancelReservation(input: CancelReservationInput!): Reservation!
-  confirmDeposit(input: ConfirmDepositInput!): BookCopy!
-  checkInAtHub(input: CheckInAtHubInput!): BookCopy!
-  confirmPickup(input: ConfirmPickupInput!): Loan!
-  confirmReturn(input: ConfirmReturnInput!): BookCopy!
-  requestRenewal(input: RequestRenewalInput!): Loan!
-  reportIssue(input: ReportIssueInput!): Issue!
+  createListing(input: CreateListingInput!): ListingPayload!
+  updateListing(input: UpdateListingInput!): ListingPayload!
+  publishListing(input: PublishListingInput!): Listing!
+  addToCart(input: AddToCartInput!): Cart!
+  removeFromCart(input: RemoveFromCartInput!): Cart!
+  createCheckout(input: CreateCheckoutInput!): CheckoutPayload!
+  confirmPayment(input: ConfirmPaymentInput!): Order!
+  markOrderShipped(input: MarkOrderShippedInput!): Shipment!
+  confirmDelivery(input: ConfirmDeliveryInput!): Order!
+  requestReturn(input: RequestReturnInput!): ReturnRequest!
+  reportListing(input: ReportListingInput!): Report!
+  refundOrder(input: RefundOrderInput!): Refund!
 }
 ```
 
-The schema above is illustrative and should evolve from actual use cases.
+Use input objects for mutations, domain-focused payloads, union errors for
+expected failures, cursor pagination for listings and order history, and data
+loaders for N+1 prevention.
 
-### GraphQL Conventions
+## 8. Domain Model
 
-- Use input objects for every mutation.
-- Return domain-focused payloads plus the affected entities.
-- Use union errors for expected domain failures.
-- Use GraphQL subscriptions only if real-time operator state becomes necessary.
-- Put authorization on fields and resolvers where appropriate.
-- Apply complexity and depth limits.
-- Disable excessive introspection details in production if required.
-- Use cursor pagination for book and activity lists.
-- Use data loaders for N+1 prevention.
+### BookTitle
 
-### Expected Domain Errors
-
-Examples:
-
-- `CopyUnavailableError`
-- `MemberBorrowingLimitReachedError`
-- `ReservationExpiredError`
-- `LoanOverdueError`
-- `InvalidCopyTransitionError`
-- `LockerCapacityExceededError`
-- `RenewalNotAllowedError`
-
-Expected business failures should not be returned as unstructured internal exceptions.
-
-## 7. Domain Model
-
-### Aggregates
-
-#### BookTitle
-
-Represents shared bibliographic information:
+Shared bibliographic record:
 
 - title ID;
-- ISBN;
+- ISBN candidates;
 - title;
 - authors;
 - publisher;
@@ -297,383 +233,290 @@ Represents shared bibliographic information:
 - publication data; and
 - cover reference.
 
-#### BookCopy
+### Listing
 
-Represents a member-owned physical copy:
+Seller-owned copy:
 
-- copy ID;
-- public copy code;
-- title ID;
-- owner member ID;
+- listing ID;
+- seller member ID;
+- title or edition ID;
 - condition;
-- lending settings;
-- current state; and
-- current location.
+- defects and description;
+- image references;
+- price;
+- shipping configuration;
+- status; and
+- optimistic concurrency token.
 
-Custody state changes should be made through methods that enforce valid transitions.
+### Cart
 
-#### Reservation
+A member-owned collection of listing references and immutable display-time
+totals. Checkout revalidates listings and recalculates totals.
 
-Represents a member's place for a title:
+### Order
 
-- reservation ID;
-- title ID;
-- assigned copy ID when matched;
-- member ID;
+The accepted purchase:
+
+- order ID;
+- buyer ID;
+- seller ID;
+- line-item snapshots;
+- shipping address snapshot;
+- item subtotal;
+- shipping and tax amounts;
+- captured payment reference;
 - status;
-- queue position; and
-- expiration.
+- timestamps; and
+- return/dispute state.
 
-#### Loan
+### Shipment
 
-Represents a physical book checkout:
+- shipment ID;
+- order ID;
+- carrier;
+- service;
+- tracking number;
+- ship date;
+- delivery date; and
+- label reference.
 
-- loan ID;
-- copy ID;
-- borrower member ID;
-- start time;
-- due date;
-- renewal count; and
-- return time.
+### Payment
 
-#### Member
+Provider-neutral payment status, provider reference, capture amount, refund
+amount, and append-only provider-event references. Raw payment credentials must
+not be stored in BookNook.
 
-Represents application membership:
+### Member
 
-- member ID;
-- identity subject;
-- display name;
-- status;
-- preferred locker; and
-- credit balance or separate contribution account.
+Identity subject, display name, status, public/seller profile, payout status,
+and preference data.
 
-#### Locker
+### Dispute
 
-Represents an operational destination:
+Case ID, order ID, party, category, evidence, status, resolution, refund amount,
+and audit timestamps.
 
-- locker ID;
-- name;
-- address;
-- status;
-- compartment capacity; and
-- supported operating model.
+## 9. Persistence Design
 
-#### CustodyEvent
-
-An append-only record containing:
-
-- copy ID;
-- event type;
-- actor;
-- source and destination location;
-- timestamp;
-- previous and new state;
-- notes; and
-- optional evidence references.
-
-## 8. Persistence Design
-
-PostgreSQL is the system of record.
-
-EF Core should be configured with:
+PostgreSQL is the system of record. EF Core should configure:
 
 - explicit entity mappings;
-- PostgreSQL enum or check-constraint decisions documented before migration;
 - UTC timestamps;
 - optimistic concurrency tokens;
-- transaction boundaries in application commands;
-- migrations committed to the repository; and
-- indexes based on real query patterns.
+- transaction boundaries;
+- migrations;
+- append-only event tables; and
+- indexes based on real search and order queries.
 
-### Suggested Tables
+Suggested tables:
 
 - `members`
 - `book_titles`
-- `book_copies`
-- `reservations`
-- `loans`
-- `custody_events`
-- `lockers`
-- `exchange_batches`
-- `locker_assignments`
-- `contribution_accounts`
-- `credit_entries`
-- `issues`
+- `book_editions`
+- `listings`
+- `listing_images`
+- `favorites`
+- `carts`
+- `cart_items`
+- `orders`
+- `order_items`
+- `payments`
+- `payment_events`
+- `shipments`
+- `return_requests`
+- `disputes`
+- `refunds`
+- `payouts`
+- `ratings`
+- `reports`
 - `notifications`
-- `operator_assignments`
+- `outbox_messages`
 
-### Important Constraints
+Important constraints:
 
-- A copy has one owner.
-- A copy has at most one active reservation or loan.
-- A title may have many copies.
-- A member may have configurable maximum active loans.
-- A custody event is immutable after insertion.
-- Credit entries are append-only.
-- State changes and corresponding events commit in the same transaction.
+- a listing can belong to only one active order;
+- a sold listing cannot be repurchased;
+- an order contains immutable listing snapshots;
+- payment and order state changes commit atomically;
+- events and outbox records are append-only;
+- refunds cannot exceed captured less previously refunded amounts.
 
-For complex lifecycle constraints, combine application-level domain validation with database indexes or constraints. Never rely only on the frontend.
+## 10. Concurrency and Transactions
 
-## 9. Inventory State and Concurrency
+Checkout must use database and provider idempotency safeguards:
 
-State transitions are the core of BookNook. They must be deterministic and protected from concurrent requests.
+1. Revalidate each listing and address.
+2. Calculate final totals.
+3. Create the payment intent or equivalent provider state.
+4. Reserve listings and create the order in a PostgreSQL transaction.
+5. Store an idempotency key for retries.
+6. Process provider webhooks without trusting their success shape alone.
+7. Map duplicate or stale submissions to typed GraphQL results.
 
-Mutation processing should:
+Use row-level or optimistic locking for listing reservation and order
+transitions. Never retry a potentially completed payment operation without an
+idempotency key.
 
-1. Load the target aggregate and its concurrency token.
-2. Validate the current state and actor permission.
-3. Apply a domain operation.
-4. Create the related audit or custody event.
-5. Save changes in one PostgreSQL transaction.
-6. Map optimistic-concurrency failures to a retryable GraphQL error.
+## 11. Authentication and Authorization
 
-Use row-level or application-level locking only when the matching workflow requires it. Avoid silently retrying a business operation that may already have succeeded.
+Use an OpenID Connect identity provider. Rules must be checked server-side:
 
-## 10. Authentication and Authorization
-
-Use an OpenID Connect identity provider rather than storing passwords in BookNook.
-
-Claims should map to stable internal member records. The API trusts a validated token, not arbitrary client-supplied user IDs.
-
-### Roles
-
-- `member`
-- `operator`
-- `administrator`
-
-Rules must be checked server-side:
-
-- only owners can alter their copies;
-- only borrowers can manage their reservations and loans;
-- only operators can process custody operations at authorized hubs;
-- only administrators can perform privileged corrections; and
+- only sellers can manage their listings;
+- only buyers and sellers on an order can view private order details;
+- only sellers can fulfill their orders;
+- only administrators can refund or suspend accounts;
+- shipping addresses are exposed only to authorized order participants; and
 - every administrative correction writes an audit event.
 
-## 11. Notifications and Background Work
+## 12. Notifications and Background Work
 
-For the MVP, notifications should be delivered by email.
+Use an outbox pattern for reliable notification delivery:
 
-An outbox pattern is recommended:
-
-1. The primary transaction records a domain event and outbox message.
-2. A background worker processes pending messages.
-3. Delivery state and retry count are stored.
-4. Operators can inspect failed deliveries.
-
-This avoids reporting a copy as transitioned while losing the associated notification.
+1. Record the domain event and outbox message in the primary transaction.
+2. Process pending messages through a background worker.
+3. Track delivery and retries.
+4. Inspect failed deliveries in administration tooling.
 
 Scheduled jobs should handle:
 
-- due-date reminders;
-- reservation expiration;
-- pickup expiration;
-- overdue state updates; and
-- retryable notification delivery.
+- payment and checkout expiration;
+- seller shipment deadlines;
+- tracking updates;
+- delivery confirmation;
+- payout eligibility;
+- return-window expiration; and
+- notification retries.
 
-## 12. External Integrations
+## 13. External Integrations
 
 ### ISBN Metadata
 
-Create an adapter behind an interface. The API should support manual entry and should not fail the complete add-book workflow because an ISBN provider is unavailable.
+An ISBN adapter should enrich listing drafts. Metadata lookup failure must not
+block manual title entry.
 
-Book metadata received from an external service must be normalized and stored locally.
+### Payments
 
-### Locker Integration
+Use hosted checkout or provider tokens. Send no raw card data through BookNook
+services. Configure idempotency keys and signed webhooks.
 
-Locker integration is optional and abstracted behind an interface for the MVP. The first operational process may be:
+### Shipping
 
-- manually assigned compartments;
-- operator-generated codes or access instructions; and
-- application-level pickup/return confirmation.
+Use an adapter for address validation, shipping rates, label purchase, and
+tracking. The first pilot may support fixed seller-selected shipping profiles
+before live-rate calculation.
 
-Do not couple the domain model to a specific locker vendor.
+### Image Storage
 
-## 13. Observability
+Store images in an object store or CDN. Persist only provider-neutral image IDs
+and public URLs.
+
+## 14. Observability
 
 Use Aspire service defaults and OpenTelemetry for:
 
-- structured logs;
-- distributed traces;
-- API latency;
-- database latency;
-- GraphQL operation metrics;
-- health checks; and
-- notification processing failures.
+- listing creation and search;
+- checkout conversion;
+- payment failures;
+- order shipment and delivery;
+- refund and dispute volume;
+- payout processing;
+- notification failures; and
+- GraphQL and database latency.
 
-Logs must avoid personal data, locker access codes, and authentication tokens.
-
-Important operational metrics:
-
-- requests created;
-- requests fulfilled;
-- pickup completion and expiration;
-- deposit completion;
-- on-time return rate;
-- lost or damaged copies;
-- handling time;
-- inventory discrepancies;
-- email delivery failures; and
-- mutation conflict count.
-
-## 14. Local Development
-
-.NET Aspire should be the main local entry point.
-
-Expected orchestration:
-
-1. Start PostgreSQL with a persistent local volume.
-2. Start the ASP.NET Core GraphQL API.
-3. Apply development migrations or seed data through an explicit command.
-4. Start the Next.js application.
-5. Expose Aspire and service dashboards.
-
-Required local configuration should be documented in `.env.example` files without committing secrets.
-
-The application should start with:
-
-- a deterministic development login strategy;
-- seed members for each role;
-- representative books and copies;
-- one hub;
-- test lockers; and
-- example reservations and loans.
+Logs must not contain card data, bank data, authentication tokens, or private
+shipping addresses.
 
 ## 15. Testing Strategy
 
 ### Domain Tests
 
-Cover:
-
-- lifecycle transitions;
-- queue assignment;
-- loan periods;
-- renewal rules;
-- contribution accounting; and
-- expiration behavior.
+Cover listing transitions, checkout totals, listing reservation, order
+transitions, refund limits, dispute states, and payout eligibility.
 
 ### API Tests
 
-Cover:
-
-- GraphQL contract;
-- authentication and authorization;
-- expected domain errors;
-- serialization; and
-- data-loader correctness.
+Cover GraphQL contracts, authentication and authorization, domain errors,
+pagination, and provider webhook processing.
 
 ### Integration Tests
 
-Use test containers with PostgreSQL to cover:
-
-- EF Core mappings and migrations;
-- transactional event creation;
-- optimistic concurrency;
-- reservation allocation; and
-- persistence of complete exchange workflows.
+Use PostgreSQL test containers to cover EF mappings, migrations, atomic
+checkout, optimistic concurrency, payment idempotency, and refunds.
 
 ### Web Tests
 
-Use Playwright for high-value flows:
+Use Playwright for:
 
-- member onboarding;
-- adding a book;
-- requesting and canceling;
-- owner deposit;
-- operator check-in;
-- borrower pickup; and
-- return.
+- listing creation;
+- search and purchase;
+- checkout;
+- seller fulfillment;
+- tracking;
+- returns and disputes; and
+- administration.
 
-Vitest can cover isolated UI and utility behavior without replacing end-to-end scenarios.
+Vitest can cover isolated UI and utility behavior.
 
-## 16. Deployment
-
-The initial deployment can use:
-
-- one container for the ASP.NET Core GraphQL API;
-- one deployment for the Next.js frontend;
-- managed or containerized PostgreSQL;
-- an email provider;
-- managed identity; and
-- Aspire-generated deployment artifacts where supported.
-
-Before production:
-
-- configure TLS;
-- protect secrets;
-- run automated migrations through a controlled release job;
-- configure database backups and restore tests;
-- add rate limits;
-- configure content security policies;
-- restrict operator access;
-- establish logs and alerting; and
-- document incident and data recovery procedures.
-
-## 17. Initial Implementation Sequence
+## 16. Initial Implementation Sequence
 
 ### Phase 1 — Foundation
 
-1. Create the Aspire solution and shared service defaults.
-2. Add the ASP.NET Core and Hot Chocolate API.
-3. Add PostgreSQL and EF Core migrations.
-4. Add identity, membership, and role authorization.
-5. Add the Next.js, Chakra UI, and Apollo Client shell.
-6. Add GraphQL code generation and an authenticated `me` query.
+1. Create the Aspire solution and shared defaults.
+2. Add the GraphQL API.
+3. Add PostgreSQL and EF Core.
+4. Add identity and roles.
+5. Add the Next.js shell and code generation.
 
-### Phase 2 — Catalog
+### Phase 2 — Catalog and Listings
 
-1. Implement title and copy entities.
-2. Add ISBN and manual book entry.
-3. Build the owner catalog.
-4. Build search and discovery.
-5. Add availability and unique copy labels.
+1. Implement title and edition entities.
+2. Add ISBN lookup and manual entry.
+3. Implement listing creation and condition fields.
+4. Add image storage.
+5. Build search and listing details.
 
-### Phase 3 — Exchange Workflow
+### Phase 3 — Purchase
 
-1. Implement reservations and queues.
-2. Implement owner deposit.
-3. Implement operator check-in.
-4. Implement locker assignment and route grouping.
-5. Implement pickup and loan creation.
-6. Implement return and book routing.
+1. Implement cart and totals.
+2. Integrate payment checkout.
+3. Reserve listings and create orders.
+4. Process signed payment webhooks.
+5. Implement order history.
 
-### Phase 4 — Trust and Operations
+### Phase 4 — Fulfillment
 
-1. Add renewals and expiration jobs.
-2. Add contribution credits.
-3. Add condition evidence and issue reporting.
-4. Add the custody audit view.
-5. Add operator exception handling.
-6. Add pilot metrics.
+1. Add shipment and tracking.
+2. Add seller deadlines and notifications.
+3. Add receipt confirmation.
+4. Implement returns and refunds.
+5. Add payout summaries.
 
-### Phase 5 — Pilot Hardening
+### Phase 5 — Trust and Pilot Hardening
 
-1. Run end-to-end workflow tests.
-2. Add accessibility and mobile-layout review.
-3. Add backups, recovery practice, and monitoring.
-4. Measure performance and manual operation times.
-5. Run a small closed pilot and correct workflow gaps.
+1. Add ratings and reports.
+2. Add dispute workflows.
+3. Add marketplace metrics.
+4. Run accessibility and responsive reviews.
+5. Add backups, monitoring, and recovery practice.
 
-## 18. Key Architecture Decisions to Confirm
+## 17. Key Architecture Decisions
 
-- Which OpenID Connect provider will be used?
-- Will Next.js authentication use secure HTTP-only cookies or a token session pattern?
-- Are locker codes generated by BookNook or by locker hardware?
-- Is ISBN metadata fetched at request time or pre-loaded into PostgreSQL?
-- Which background-job mechanism is preferred for the first deployment?
-- Will notification delivery use an outbox worker inside the API or a separate worker?
-- What is the final contribution-credit policy?
-- How should queue matching prioritize members?
-- Should owners approve requests, or is lending automatic by default?
-- Which hosting platform will be used for the MVP?
+- Which OpenID Connect provider is used?
+- Which payment and payout provider is used?
+- Which country and tax regime launches first?
+- Is shipping fixed-price or live-rate in the MVP?
+- Who absorbs payment or platform fees?
+- How long is the seller fulfillment deadline?
+- How long is the buyer return window?
+- What hosting platform will be used?
 
-## 19. Architecture Principles
+## 18. Architecture Principles
 
-- Keep physical state explicit and auditable.
+- Keep commerce state explicit and auditable.
 - Prefer a modular monolith until scale proves otherwise.
-- Make invalid lifecycle transitions impossible in the domain layer.
-- Keep frontend and database concerns out of the domain.
-- Avoid coupling business rules to GraphQL.
-- Do not trust the client for ownership, role, or custody data.
-- Persist an exchange event with each physical state change.
-- Measure operational work, not only software usage.
-- Introduce direct locker integration only after the manual workflow is proven.
+- Make invalid listing and order transitions impossible in the domain.
+- Never trust the client for price, seller, buyer, or shipping data.
+- Recalculate totals and reserve inventory server-side.
+- Use provider idempotency and signed webhooks.
+- Store provider-neutral references, not payment credentials.
+- Keep GraphQL as a transport, not the domain.

@@ -1,42 +1,45 @@
-public sealed record SearchBooksInput(
+public sealed record SearchListingsInput(
     string? Query = null,
-    string? Language = null,
+    string? Condition = null,
+    string? Format = null,
+    int? MinPriceMinor = null,
+    int? MaxPriceMinor = null,
+    bool? FreeShipping = null,
     string? Sort = null,
-    string? CityId = null,
-    string? LibraryId = null,
     int Limit = 20,
     int Offset = 0);
 
-public sealed record AddBookCopyInput(
+public sealed record CreateListingInput(
     string Isbn,
     string? Title,
     IReadOnlyList<string>? Authors,
     string? Publisher,
     string? Language,
     int? PublicationYear,
+    string Format,
     string Condition,
-    bool LendingAvailable,
-    string? Notes,
-    string CityId = "city-1",
-    string LibraryId = "library-1");
+    string Description,
+    IReadOnlyList<string>? Defects,
+    int PriceMinor,
+    string Currency,
+    decimal ShippingMinor,
+    int ImageCount);
 
-public sealed record SetCopyAvailabilityInput(string CopyId, bool LendingAvailable);
-public sealed record RequestBookInput(string TitleId);
-public sealed record CancelReservationInput(string ReservationId);
-public sealed record ConfirmDepositInput(string CopyId, string? Notes);
-public sealed record CheckInAtHubInput(string CopyCode, string Condition, string? DestinationLockerId, string? Notes);
-public sealed record ConfirmPickupInput(string ReservationId, string? LockerCode);
-public sealed record ConfirmReturnInput(string LoanId, string Condition, string? Notes);
-public sealed record RequestRenewalInput(string LoanId);
-public sealed record ReportIssueInput(string CopyId, string Category, string Severity, string Description);
-public sealed record UpdateProfileInput(
-    string DisplayName,
-    string Email,
-    string PreferredLockerId,
-    IReadOnlyList<string>? NotificationPreferences,
-    bool CommunityRulesAcknowledged);
-public sealed record UpdateMemberStatusInput(string MemberId, string Status, string? AuditNote);
-public sealed record AddOrUpdateLockerInput(string? Id, string Name, string Address, int Capacity, string Status);
-public sealed record SetLockerStatusInput(string LockerId, string Status);
-public sealed record UpdateIssueInput(string IssueId, string Status, string? AuditNote, string? Assignee);
-public sealed record ApplyCustodyTransitionInput(string CopyId, CopyState State, string? Notes);
+public sealed record UpdateListingInput(
+    string ListingId,
+    string? Format,
+    string? Condition,
+    string? Description,
+    IReadOnlyList<string>? Defects,
+    int? PriceMinor,
+    decimal? ShippingMinor);
+
+public sealed record ListingStatusInput(string ListingId, string Status);
+public sealed record ListingIdInput(string ListingId);
+public sealed record CreateCheckoutInput(string ListingId, string ShippingAddressId, string ShippingOptionId, string IdempotencyKey);
+public sealed record MarkOrderShippedInput(string OrderId, string Carrier, string TrackingNumber);
+public sealed record OrderIdInput(string OrderId);
+public sealed record RequestReturnInput(string OrderId, string Reason, string Description);
+public sealed record RefundOrderInput(string OrderId, int? AmountMinor, string Reason, string IdempotencyKey);
+public sealed record UpdateProfileInput(string DisplayName, string Email, string StorefrontName);
+public sealed record UpdateMemberStatusInput(string MemberId, string Status);
