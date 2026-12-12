@@ -3,6 +3,9 @@ namespace BookNook.Domain;
 public sealed class MemberEntity
 {
     public string Id { get; set; } = string.Empty;
+    public string Username { get; set; } = string.Empty;
+    public string PasswordSalt { get; set; } = string.Empty;
+    public string PasswordHash { get; set; } = string.Empty;
     public string DisplayName { get; set; } = string.Empty;
     public string Email { get; set; } = string.Empty;
     public string Role { get; set; } = "buyer";
@@ -45,6 +48,7 @@ public sealed class ListingEntity
     public string Currency { get; set; } = "RON";
     public decimal ShippingMinor { get; set; }
     public int ImageCount { get; set; }
+    public string ImageUrlsJson { get; set; } = "[]";
     public string CreatedAt { get; set; } = string.Empty;
 }
 
@@ -143,3 +147,13 @@ public sealed class AddressEntity
     public string Country { get; set; } = "Romania";
     public bool IsDefault { get; set; }
 }
+
+public sealed class LibraryEntity
+{
+    public string Id { get; set; } = string.Empty;
+    public string MemberId { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public string Description { get; set; } = string.Empty;
+    public string CreatedAt { get; set; } = string.Empty;
+}
+

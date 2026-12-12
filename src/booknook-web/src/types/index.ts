@@ -45,6 +45,7 @@ export interface Listing {
   currency: string;
   shippingMinor: number;
   imageCount: number;
+  imageUrls: string[];
   createdAt: string;
 }
 
@@ -93,4 +94,19 @@ export interface ListingSearchPage {
   limit: number;
   offset: number;
   hasNextPage: boolean;
+}
+
+export interface Library {
+  id: string;
+  memberId: string;
+  name: string;
+  description: string;
+  createdAt: string;
+  listings: Listing[];
+}
+
+export interface AuthPayload {
+  token: string;
+  member: Member;
+  library: Library;
 }

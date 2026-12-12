@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { notFound } from "next/navigation";
 import { Suspense, use, useEffect, useState } from "react";
 import { Box, Button, Flex, Heading, SimpleGrid, Text } from "@chakra-ui/react";
 import { graphqlRepository } from "@/providers/graphql-repository";
@@ -20,16 +19,20 @@ function ListingContent({ params }: { params: Promise<{ listingId: string }> }) 
   const [recommendations, setRecommendations] = useState<Listing[]>([]);
   const [recommendationTitles, setRecommendationTitles] = useState<Record<string, BookTitle>>({});
   const [activeImage, setActiveImage] = useState(0);
+  const [loadError, setLoadError] = useState("");
   useEffect(() => {
-    graphqlRepository.getListing(listingId).then((value) => {
-      if (!value) {
-        notFound();
-        return;
-      }
-      setListing(value);
-      graphqlRepository.getBookTitle(value.titleId).then(setTitle);
-      graphqlRepository.getMember(value.sellerId).then(setSeller);
-    });
+    setLoadError("");
+    graphqlRepository.getListing(listingId)
+      .then((value) => {
+        if (!value) {
+          setLoadError("Listing not found.");
+          return;
+        }
+        setListing(value);
+        graphqlRepository.getBookTitle(value.titleId).then(setTitle).catch(() => setTitle(null));
+        graphqlRepository.getMember(value.sellerId).then(setSeller).catch(() => setSeller(null));
+      })
+      .catch((caught: unknown) => setLoadError(caught instanceof Error ? caught.message : "Unable to load this listing."));
   }, [listingId]);
   useEffect(() => {
     graphqlRepository.searchListings({ limit: 100 }).then((page) => {
@@ -40,15 +43,26 @@ function ListingContent({ params }: { params: Promise<{ listingId: string }> }) 
           if (itemTitle) setRecommendationTitles((current) => ({ ...current, [item.titleId]: itemTitle }));
         });
       });
-    });
+    }).catch(() => setRecommendations([]));
   }, [listingId]);
+  if (loadError) {
+    return (
+      <>
+        <PublicHeader />
+        <Box py={12} maxW="lg">
+          <Heading size="lg">Unable to load this listing</Heading>
+          <Text mt={3} color="var(--muted)">{loadError}</Text>
+          <Button asChild mt={5} variant="outline"><Link href="/search">Back to search</Link></Button>
+        </Box>
+      </>
+    );
+  }
   if (!listing) return null;
-  const photos = title ? [
-    title.coverImage,
-    `https://picsum.photos/seed/booknook-${listing.id}-spine/900/1200`,
-    `https://picsum.photos/seed/booknook-${listing.id}-pages/900/1200`,
-    `https://picsum.photos/seed/booknook-${listing.id}-back/900/1200`,
-  ] : [];
+  const photos = listing.imageUrls.length > 0
+    ? listing.imageUrls
+    : title
+      ? [title.coverImage]
+      : [];
   return (
     <>
       <PublicHeader />

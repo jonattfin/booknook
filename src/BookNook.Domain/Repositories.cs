@@ -27,6 +27,7 @@ public interface IUnitOfWork
     IRepository<FavoriteEntity> Favorites { get; }
     IRepository<FollowEntity> Follows { get; }
     IRepository<AddressEntity> Addresses { get; }
+    IRepository<LibraryEntity> Libraries { get; }
     Task<int> CommitAsync(CancellationToken cancellationToken = default);
     int Commit();
 }

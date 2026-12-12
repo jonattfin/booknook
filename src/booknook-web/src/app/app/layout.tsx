@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Box, Button, Container, Flex, Text } from "@chakra-ui/react";
+import { Box, Button, Container, Flex } from "@chakra-ui/react";
 import { Suspense } from "react";
 import { Logo } from "@/components/logo";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -16,16 +16,16 @@ function AppLayoutInner({ children }: { children: React.ReactNode }) {
   const isAdmin = pathname.startsWith("/app/admin");
   const isSeller = pathname.startsWith("/app/seller");
   const labels = {
-    en: ["Search","Community","About","Orders","Favorites","Profile","Listings","Orders","Payouts","Metrics","Members","Listings","Disputes"],
-    es: ["Buscar","Comunidad","Acerca de","Pedidos","Favoritos","Perfil","Anuncios","Pedidos","Pagos","Métricas","Miembros","Anuncios","Disputas"],
-    fr: ["Rechercher","Communauté","À propos","Commandes","Favoris","Profil","Annonces","Commandes","Paiements","Métriques","Membres","Annonces","Litiges"],
-    ro: ["Caută","Comunitate","Despre","Comenzi","Favorite","Profil","Anunțuri","Comenzi","Plăți","Statistici","Membri","Anunțuri","Dispute"],
+    en: ["Library","Search","Community","About","Orders","Favorites","Profile","Listings","Orders","Payouts","Metrics","Members","Listings","Disputes"],
+    es: ["Biblioteca","Buscar","Comunidad","Acerca de","Pedidos","Favoritos","Perfil","Anuncios","Pedidos","Pagos","Métricas","Miembros","Anuncios","Disputas"],
+    fr: ["Bibliothèque","Rechercher","Communauté","À propos","Commandes","Favoris","Profil","Annonces","Commandes","Paiements","Métriques","Membres","Annonces","Litiges"],
+    ro: ["Biblioteca","Caută","Comunitate","Despre","Comenzi","Favorite","Profil","Anunțuri","Comenzi","Plăți","Statistici","Membri","Anunțuri","Dispute"],
   }[locale];
   const links = isAdmin
-    ? [["/app/admin/metrics", labels[9]], ["/app/admin/members", labels[10]], ["/app/admin/listings", labels[11]], ["/app/admin/disputes", labels[12]]]
+    ? [["/app/admin/metrics", labels[10]], ["/app/admin/members", labels[11]], ["/app/admin/listings", labels[12]], ["/app/admin/disputes", labels[13]]]
     : isSeller
-      ? [["/app/seller/listings", labels[6]], ["/app/seller/orders", labels[7]], ["/app/seller/payouts", labels[8]]]
-      : [["/search", labels[0]], ["/community", labels[1]], ["/about", labels[2]], ["/app/orders", labels[3]], ["/app/favorites", labels[4]], ["/app/profile", labels[5]]];
+      ? [["/app/seller/listings", labels[7]], ["/app/seller/orders", labels[8]], ["/app/seller/payouts", labels[9]]]
+      : [["/app/library", labels[0]], ["/search", labels[1]], ["/community", labels[2]], ["/about", labels[3]], ["/app/orders", labels[4]], ["/app/favorites", labels[5]], ["/app/profile", labels[6]]];
 
   return (
     <Flex direction="column" bg="var(--background)" color="var(--foreground)">

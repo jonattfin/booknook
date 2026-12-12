@@ -44,7 +44,7 @@ public class BookNookStoreTests
         var store = new BookNookStore();
         var listing = store.CreateListing(new CreateListingInput(
             "9780307887436", "Clean used book", null, null, null, null,
-            "Paperback", "Good", "Clean used copy", null, 1499, "USD", 499, 2));
+            "Paperback", "Good", "Clean used copy", null, 1499, "USD", 499, 2, null));
 
         Assert.Equal("Draft", listing.Status);
 
@@ -123,5 +123,69 @@ public class BookNookStoreTests
 
         Assert.NotNull(store.GetTitle("title-124"));
         Assert.NotNull(store.GetTitle("title-632"));
+    }
+
+    [Fact]
+    public void MemberLibraryContainsOnlyMarketplaceListings()
+    {
+        var store = new BookNookStore();
+
+        var library = store.GetMemberLibrary("member-1");
+
+        Assert.NotEmpty(library.Listings);
+        Assert.All(library.Listings, listing => Assert.Equal("member-1", listing.SellerId));
+    }
+
+    [Fact]
+    public void RegistrationCreatesUserLibraryAndAuthenticatedBookCanBeAdded()
+    {
+        var context = BookNookDbContext.CreateInMemory(Guid.NewGuid().ToString());
+        var accessor = new Microsoft.AspNetCore.Http.HttpContextAccessor();
+        var store = new BookNookStore(context, accessor);
+
+        var auth = store.Register(new RegisterInput(
+            "reader-one",
+            "secret123",
+            "Reader One",
+            "reader.one@example.com"));
+
+        Assert.Equal("Reader One", auth.Member.Name);
+        Assert.Single(context.Libraries.Where(x => x.MemberId == auth.Member.Id));
+
+        accessor.HttpContext = new Microsoft.AspNetCore.Http.DefaultHttpContext();
+        accessor.HttpContext.Request.Headers.Authorization = $"Bearer {auth.Token}";
+
+        var listing = store.CreateListing(new CreateListingInput(
+            "9780000000001",
+            "My First Book",
+            new[] { "Test Author" },
+            "Test Publisher",
+            "English",
+            2026,
+            "Paperback",
+            "Good",
+            "A personal copy",
+            null,
+            1499,
+            "RON",
+            499,
+            2,
+            null));
+
+        Assert.Equal("Draft", listing.Status);
+        Assert.Contains(store.GetMyLibrary().Listings, x => x.Id == listing.Id);
+    }
+
+    [Fact]
+    public void SeededUserCanLoginAndRejectsWrongPassword()
+    {
+        var store = new BookNookStore();
+
+        var auth = store.Login(new LoginInput("ana.popescu", "password"));
+
+        Assert.Equal("Ana Popescu", auth.Member.Name);
+        Assert.Equal("Ana Popescu's library", auth.Library.Name);
+        Assert.Throws<GraphQLException>(() =>
+            store.Login(new LoginInput("ana.popescu", "wrong-password")));
     }
 }

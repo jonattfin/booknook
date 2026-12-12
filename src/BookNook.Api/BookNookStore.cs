@@ -1,22 +1,44 @@
 using System.Text.Json;
+using System.Security.Cryptography;
+using System.Text;
 using BookNook.Domain;
 using BookNook.Infrastructure;
+using Microsoft.AspNetCore.Http;
 
 public sealed class BookNookStore
 {
     private readonly BookNookDbContext _context;
     private readonly IUnitOfWork _unitOfWork;
     private readonly object _sync = new();
+    private readonly IHttpContextAccessor? _httpContextAccessor;
+    private readonly Dictionary<string, string> _sessions = new();
 
-    public string CurrentMemberId => "member-1";
+    public string CurrentMemberId
+    {
+        get
+        {
+            var authorization = _httpContextAccessor?.HttpContext?.Request.Headers.Authorization.ToString();
+            if (authorization?.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) == true)
+            {
+                var token = authorization["Bearer ".Length..].Trim();
+                if (_sessions.TryGetValue(token, out var memberId))
+                    return memberId;
+            }
+            return "member-1";
+        }
+    }
     public BookNookDbContext Context => _context;
 
     public BookNookStore() : this(BookNookDbContext.CreateInMemory(Guid.NewGuid().ToString())) { }
 
     public BookNookStore(BookNookDbContext context)
+        : this(context, null) { }
+
+    public BookNookStore(BookNookDbContext context, IHttpContextAccessor? httpContextAccessor)
     {
         _context = context;
         _unitOfWork = new EfUnitOfWork(context);
+        _httpContextAccessor = httpContextAccessor;
         if (!context.Members.Any()) BookNookSeed.Seed(context);
     }
 
@@ -25,6 +47,89 @@ public sealed class BookNookStore
         ct.ThrowIfCancellationRequested();
         return MapMember(_unitOfWork.Members.Query().Single(x => x.Id == CurrentMemberId));
     }
+
+    public AuthPayload Register(RegisterInput input, CancellationToken ct = default)
+    {
+        lock (_sync)
+        {
+            ct.ThrowIfCancellationRequested();
+            var username = input.Username.Trim();
+            if (username.Length < 3) throw new GraphQLException("Username must be at least 3 characters.");
+            if (input.Password.Length < 6) throw new GraphQLException("Password must be at least 6 characters.");
+            if (_unitOfWork.Members.Query().Any(x => x.Username.Equals(username, StringComparison.OrdinalIgnoreCase)))
+                throw new GraphQLException("That username is already registered.");
+
+            var memberId = $"member-{NextId(_unitOfWork.Members.Query().Select(x => x.Id))}";
+            var salt = Guid.NewGuid().ToString("N");
+            var member = new MemberEntity
+            {
+                Id = memberId,
+                Username = username,
+                PasswordSalt = salt,
+                PasswordHash = HashPassword(input.Password, salt),
+                DisplayName = input.DisplayName.Trim(),
+                Email = input.Email?.Trim() ?? $"{username}@example.com",
+                Role = "buyerSeller",
+                Status = "Active",
+                StorefrontName = $"{input.DisplayName.Trim()}'s library",
+                AvatarUrl = $"https://i.pravatar.cc/160?u={Uri.EscapeDataString(username)}",
+                Location = "Romania",
+                Biography = "New BookNook reader"
+            };
+            var library = new LibraryEntity
+            {
+                Id = $"library-{NextId(_unitOfWork.Libraries.Query().Select(x => x.Id))}",
+                MemberId = memberId,
+                Name = $"{member.DisplayName}'s library",
+                Description = "My personal book collection",
+                CreatedAt = DateTime.UtcNow.ToString("O")
+            };
+            _unitOfWork.Members.AddAsync(member).GetAwaiter().GetResult();
+            _unitOfWork.Libraries.AddAsync(library).GetAwaiter().GetResult();
+            _unitOfWork.CommitAsync(ct).GetAwaiter().GetResult();
+            return CreateAuthPayload(member, library);
+        }
+    }
+
+    public AuthPayload Login(LoginInput input, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        var member = _unitOfWork.Members.Query().FirstOrDefault(x =>
+            x.Username.Equals(input.Username.Trim(), StringComparison.OrdinalIgnoreCase));
+        if (member is null || member.PasswordHash != HashPassword(input.Password, member.PasswordSalt))
+            throw new GraphQLException("Invalid username or password.");
+
+        var library = _unitOfWork.Libraries.Query().Single(x => x.MemberId == member.Id);
+        return CreateAuthPayload(member, library);
+    }
+
+    public bool Logout(CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        var authorization = _httpContextAccessor?.HttpContext?.Request.Headers.Authorization.ToString();
+        if (authorization?.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) == true)
+        {
+            _sessions.Remove(authorization["Bearer ".Length..].Trim());
+            return true;
+        }
+        return false;
+    }
+
+    public Library GetMyLibrary(CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        var library = _unitOfWork.Libraries.Query().Single(x => x.MemberId == CurrentMemberId);
+        return MapLibrary(library);
+    }
+
+    public Library GetMemberLibrary(string memberId, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        var library = _unitOfWork.Libraries.Query().FirstOrDefault(x => x.MemberId == memberId)
+            ?? throw new GraphQLException("Library not found.");
+        return MapLibrary(library);
+    }
+
 
     public IReadOnlyList<Member> GetMembers(CancellationToken ct = default) =>
         Execute(ct, () => _unitOfWork.Members.Query().Select(MapMember).ToList());
@@ -189,6 +294,7 @@ public sealed class BookNookStore
                 Currency = input.Currency,
                 ShippingMinor = input.ShippingMinor,
                 ImageCount = input.ImageCount,
+                ImageUrlsJson = JsonSerializer.Serialize(input.ImageUrls?.ToList() ?? new List<string>()),
                 CreatedAt = DateTime.UtcNow.ToString("O")
             };
             _unitOfWork.Listings.AddAsync(listing).GetAwaiter().GetResult();
@@ -209,6 +315,11 @@ public sealed class BookNookStore
             if (input.Defects is not null) listing.DefectsJson = JsonSerializer.Serialize(input.Defects);
             if (input.PriceMinor.HasValue) listing.PriceMinor = input.PriceMinor.Value;
             if (input.ShippingMinor.HasValue) listing.ShippingMinor = (decimal)input.ShippingMinor.Value;
+            if (input.ImageUrls is not null)
+            {
+                listing.ImageUrlsJson = JsonSerializer.Serialize(input.ImageUrls);
+                listing.ImageCount = input.ImageUrls.Count;
+            }
             _unitOfWork.Listings.Update(listing);
             _unitOfWork.CommitAsync(ct).GetAwaiter().GetResult();
             return MapListing(listing);
@@ -569,6 +680,19 @@ public sealed class BookNookStore
         return (numbers.DefaultIfEmpty(0).Max() + 1).ToString();
     }
 
+    private AuthPayload CreateAuthPayload(MemberEntity member, LibraryEntity library)
+    {
+        var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+        lock (_sync)
+        {
+            _sessions[token] = member.Id;
+        }
+        return new AuthPayload(token, MapMember(member), MapLibrary(library));
+    }
+
+    private static string HashPassword(string password, string salt) =>
+        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(salt + password)));
+
     private static Member MapMember(MemberEntity x) =>
         new(x.Id, x.DisplayName, x.Email, x.Role, x.Status, x.StorefrontName, x.SalesCount, x.PurchaseCount,
             x.Rating, x.AvatarUrl, x.Location, x.Biography);
@@ -578,7 +702,7 @@ public sealed class BookNookStore
     private static Listing MapListing(ListingEntity x) =>
         new(x.Id, x.TitleId, x.SellerId, x.Format, x.Condition, x.Status, x.Description,
             DeserializeStringList(x.DefectsJson),
-            x.PriceMinor, x.Currency, x.ShippingMinor, x.ImageCount, x.CreatedAt);
+            x.PriceMinor, x.Currency, x.ShippingMinor, x.ImageCount, DeserializeStringList(x.ImageUrlsJson), x.CreatedAt);
     private static Order MapOrder(OrderEntity x) =>
         new(x.Id, x.BuyerId, x.SellerId, x.ListingId, x.ListingTitleSnapshot, x.ItemSubtotalMinor,
             x.ShippingMinor, x.TotalMinor, x.Currency, x.Status, x.PaymentReference, x.TrackingNumber, x.Carrier, x.CreatedAt);
@@ -588,6 +712,16 @@ public sealed class BookNookStore
         new(x.Id, x.Title, x.Message, x.Read, x.Href);
     private static MarketplaceMetric MapMetric(MarketplaceMetricEntity x) =>
         new(x.Period, x.ActiveMembers, x.ActiveListings, x.CompletedSales, x.CheckoutConversion, x.PaymentFailurePercent, x.DisputePercent);
+
+    private Library MapLibrary(LibraryEntity x)
+    {
+        var listings = _unitOfWork.Listings.Query()
+            .Where(listing => listing.SellerId == x.MemberId)
+            .OrderByDescending(listing => listing.CreatedAt)
+            .Select(MapListing)
+            .ToList();
+        return new Library(x.Id, x.MemberId, x.Name, x.Description, x.CreatedAt, listings);
+    }
 
     private static IReadOnlyList<string> DeserializeStringList(string json)
     {

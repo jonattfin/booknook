@@ -23,7 +23,8 @@ public sealed record CreateListingInput(
     int PriceMinor,
     string Currency,
     decimal ShippingMinor,
-    int ImageCount);
+    int ImageCount,
+    IReadOnlyList<string>? ImageUrls);
 
 public sealed record UpdateListingInput(
     string ListingId,
@@ -32,7 +33,8 @@ public sealed record UpdateListingInput(
     string? Description,
     IReadOnlyList<string>? Defects,
     int? PriceMinor,
-    decimal? ShippingMinor);
+    decimal? ShippingMinor,
+    IReadOnlyList<string>? ImageUrls);
 
 public sealed record ListingStatusInput(string ListingId, string Status);
 public sealed record ListingIdInput(string ListingId);
@@ -50,3 +52,5 @@ public sealed record RemoveFavoriteInput(string ListingId);
 public sealed record FollowMemberInput(string MemberId);
 public sealed record AddToCartInput(string ListingId);
 public sealed record RemoveFromCartInput(string ListingId);
+public sealed record RegisterInput(string Username, string Password, string DisplayName, string? Email = null);
+public sealed record LoginInput(string Username, string Password);
