@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Avatar, Box, Button, Flex, Heading, SimpleGrid, Text } from "@chakra-ui/react";
 import { graphqlRepository } from "@/providers/graphql-repository";
-import type { Listing, Member, ListingSearchPage, BookTitle } from "@/types";
+import type { Listing, Member, BookTitle } from "@/types";
 import { PageHeader } from "@/components/shared";
 import { PublicHeader } from "@/components/public-header";
 import { usePreferences } from "@/components/preferences-context";
@@ -20,7 +20,7 @@ export default function CommunityPage() {
   const [offset, setOffset] = useState(0);
   const [followed, setFollowed] = useState<Record<string, boolean>>({});
   const [page, setPage] = useState<{ items: Member[]; totalCount: number; limit: number; offset: number; hasNextPage: boolean }>({ items: [], totalCount: 0, limit: 20, offset: 0, hasNextPage: false });
-  const [memberListings, setMemberListings] = useState<Record<string, ListingSearchPage>>({});
+  const [memberLibraryCounts, setMemberLibraryCounts] = useState<Record<string, number>>({});
   const [favoriteListings, setFavoriteListings] = useState<Listing[]>([]);
   const [titles, setTitles] = useState<Record<string, BookTitle>>({});
   const limit = 20;
@@ -32,8 +32,8 @@ export default function CommunityPage() {
   }, []);
   useEffect(() => {
     page.items.forEach((member) => {
-      graphqlRepository.getMemberListings(member.id, { limit: 1 }).then((result) => {
-        setMemberListings((current) => ({ ...current, [member.id]: result }));
+      graphqlRepository.getMemberLibrary(member.id).then((library) => {
+        setMemberLibraryCounts((current) => ({ ...current, [member.id]: library.listings.length }));
       });
     });
   }, [page.items]);
@@ -52,7 +52,7 @@ export default function CommunityPage() {
       <PageHeader title={copy.title} description={copy.description} />
       <SimpleGrid columns={{ base: 1, md: 2 }} gap={4}>
         {page.items.map((member) => {
-          const listings = memberListings[member.id];
+          const libraryCount = memberLibraryCounts[member.id] ?? 0;
           return (
             <Box key={member.id} className="book-card" p={5} borderRadius="20px" bg="var(--panel)" border="1px solid var(--line)">
                 <Flex align="center" gap={4}>
@@ -85,7 +85,7 @@ export default function CommunityPage() {
                     </svg>
                     {followed[member.id] ? copy.following : copy.follow}
                   </Button>
-                  <Text px={3} py={1} borderRadius="full" bg="var(--panel-raised)" fontSize="sm" fontWeight="800">{listings?.totalCount ?? 0} books</Text>
+                  <Text px={3} py={1} borderRadius="full" bg="var(--panel-raised)" fontSize="sm" fontWeight="800">{libraryCount} books</Text>
                 </Flex>
                 <Text mt={4} color="var(--muted)" lineHeight="1.6">{member.bio}</Text>
                 <Box mt={4}>

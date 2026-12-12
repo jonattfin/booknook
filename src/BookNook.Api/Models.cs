@@ -38,6 +38,7 @@ public sealed record Listing(
     string Currency,
     decimal ShippingMinor,
     int ImageCount,
+    IReadOnlyList<string> ImageUrls,
     string CreatedAt);
 
 public sealed record Order(
@@ -115,3 +116,16 @@ public sealed record Address(
     string PostalCode,
     string Country,
     bool IsDefault);
+
+public sealed record AuthPayload(
+    string Token,
+    Member Member,
+    Library Library);
+
+public sealed record Library(
+    string Id,
+    string MemberId,
+    string Name,
+    string Description,
+    string CreatedAt,
+    IReadOnlyList<Listing> Listings);

@@ -7,6 +7,14 @@ public sealed class MemberQueries
     public Member Me(BookNookStore store, CancellationToken cancellationToken) =>
         store.GetMe(cancellationToken);
 
+    [GraphQLName("myLibrary")]
+    public Library MyLibrary(BookNookStore store, CancellationToken cancellationToken) =>
+        store.GetMyLibrary(cancellationToken);
+
+    [GraphQLName("memberLibrary")]
+    public Library MemberLibrary(string id, BookNookStore store, CancellationToken cancellationToken) =>
+        store.GetMemberLibrary(id, cancellationToken);
+
     [GraphQLName("member")]
     public Member? Member(string id, BookNookStore store, CancellationToken cancellationToken) =>
         store.GetMember(id, cancellationToken);
@@ -70,6 +78,18 @@ public sealed class MarketplaceQueries
 
 public sealed class Mutation
 {
+    [GraphQLName("register")]
+    public AuthPayload Register(RegisterInput input, BookNookStore store, CancellationToken cancellationToken) =>
+        store.Register(input, cancellationToken);
+
+    [GraphQLName("login")]
+    public AuthPayload Login(LoginInput input, BookNookStore store, CancellationToken cancellationToken) =>
+        store.Login(input, cancellationToken);
+
+    [GraphQLName("logout")]
+    public bool Logout(BookNookStore store, CancellationToken cancellationToken) =>
+        store.Logout(cancellationToken);
+
     [GraphQLName("followMember")]
     public Member FollowMember(FollowMemberInput input, BookNookStore store, CancellationToken cancellationToken) =>
         store.FollowMember(input, cancellationToken);

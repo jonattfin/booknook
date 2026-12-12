@@ -9,7 +9,11 @@ builder.Services.AddSingleton<BookNookDbContext>(_ =>
     BookNookDbContext.CreateInMemory("BookNook"));
 builder.Services.AddSingleton<IUnitOfWork>(provider =>
     new EfUnitOfWork(provider.GetRequiredService<BookNookDbContext>()));
-builder.Services.AddSingleton<BookNookStore>();
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddSingleton<BookNookStore>(provider =>
+    new BookNookStore(
+        provider.GetRequiredService<BookNookDbContext>(),
+        provider.GetRequiredService<Microsoft.AspNetCore.Http.IHttpContextAccessor>()));
 builder.Services.AddCors(options =>
 {
     options.AddDefaultPolicy(policy =>

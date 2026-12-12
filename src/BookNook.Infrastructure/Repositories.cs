@@ -45,6 +45,7 @@ public sealed class EfUnitOfWork : IUnitOfWork
         Favorites = new EfRepository<FavoriteEntity>(context);
         Follows = new EfRepository<FollowEntity>(context);
         Addresses = new EfRepository<AddressEntity>(context);
+        Libraries = new EfRepository<LibraryEntity>(context);
     }
 
     public IRepository<MemberEntity> Members { get; }
@@ -59,6 +60,7 @@ public sealed class EfUnitOfWork : IUnitOfWork
     public IRepository<FavoriteEntity> Favorites { get; }
     public IRepository<FollowEntity> Follows { get; }
     public IRepository<AddressEntity> Addresses { get; }
+    public IRepository<LibraryEntity> Libraries { get; }
     public Task<int> CommitAsync(CancellationToken cancellationToken = default) =>
         _context.SaveChangesAsync(cancellationToken);
     public int Commit() => _context.SaveChanges();

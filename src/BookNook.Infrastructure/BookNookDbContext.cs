@@ -20,6 +20,7 @@ public sealed class BookNookDbContext : DbContext
     public DbSet<FavoriteEntity> Favorites => Set<FavoriteEntity>();
     public DbSet<FollowEntity> Follows => Set<FollowEntity>();
     public DbSet<AddressEntity> Addresses => Set<AddressEntity>();
+    public DbSet<LibraryEntity> Libraries => Set<LibraryEntity>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -44,6 +45,9 @@ public sealed class BookNookDbContext : DbContext
         modelBuilder.Entity<FollowEntity>().HasIndex(x => new { x.FollowerId, x.FollowedId }).IsUnique();
         modelBuilder.Entity<AddressEntity>().HasKey(x => x.Id);
         modelBuilder.Entity<AddressEntity>().HasIndex(x => x.MemberId);
+        modelBuilder.Entity<MemberEntity>().HasIndex(x => x.Username).IsUnique();
+        modelBuilder.Entity<LibraryEntity>().HasKey(x => x.Id);
+        modelBuilder.Entity<LibraryEntity>().HasIndex(x => x.MemberId).IsUnique();
     }
 
     public static BookNookDbContext CreateInMemory(string databaseName = "BookNook")
@@ -78,16 +82,27 @@ public static class BookNookSeed
         };
         for (var i = 0; i < memberNames.Length; i++)
         {
+            var username = memberNames[i].Item1.ToLowerInvariant().Replace(' ', '.');
             var locations = new[] { "Bucuresti","Cluj-Napoca","Timisoara","Brasov","Iasi","Sibiu","Constanta","Oradea","Craiova","Bucuresti","Arad","Galati","Suceava","Ploiesti","Pitesti","Targu Mures","Brasov","Cluj-Napoca","Iasi","Timisoara" };
             var bios = new[] { "Fictiune literara, stiinta si carti de buzunar.","Fictiune SF si literatura universala.","Roman grafice, memorii si cluburi de lectura.","Istorie, carti vechi si colectii de familie.","Poezie, eseuri si nonfictiune.","Literatura de mistere si povestiri de calatorie.","Biografii, muzica si fictiune din sud.","Fantastica si recomandari de comunitate.","Tehnologie, design si viitor.","Carte de arta si povestiri scurte.","Poezie contemporana si literatura africana.","Fictiune latino-americana si aventuri maritime.","Literatura tradusa si arte vizuale.","Stiinta, biografii si istorie.","Mistere de familie si fictiune nordica.","Carti sportive si istorie romana.","Manga, eseuri si literatura japoneza.","Politica, memorii si stiinte sociale.","Roman grafice si clasici francezi.","Gastronomie, calatorii si literatura contemporana." };
             context.Members.Add(new MemberEntity
             {
-                Id = $"member-{i + 1}", DisplayName = memberNames[i].Item1, Email = $"{memberNames[i].Item1.ToLowerInvariant().Replace(' ', '.')}@example.com",
+                Id = $"member-{i + 1}", Username = username, PasswordSalt = username,
+                PasswordHash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(username + "password"))),
+                DisplayName = memberNames[i].Item1, Email = $"{username}@example.com",
                 Role = memberNames[i].Item3, Status = "Active", StorefrontName = memberNames[i].Item2,
                 SalesCount = 8 + ((i * 7) % 28), PurchaseCount = 4 + ((i * 5) % 19), Rating = 4.6m + (i % 4) * 0.1m,
                 AvatarUrl = $"https://i.pravatar.cc/160?img={i + 12}",
                 Location = locations[i],
                 Biography = bios[i]
+            });
+            context.Libraries.Add(new LibraryEntity
+            {
+                Id = $"library-{i + 1}",
+                MemberId = $"member-{i + 1}",
+                Name = $"{memberNames[i].Item1}'s library",
+                Description = "My personal book collection",
+                CreatedAt = "2026-12-12T21:59:10Z"
             });
         }
 
@@ -138,7 +153,11 @@ public static class BookNookSeed
                 Description = "A clearly described copy from a passionate BookNook reader.",
                 DefectsJson = JsonSerializer.Serialize(condition == "LikeNew" ? Array.Empty<string>() : condition == "Acceptable" ? new[] { "Shelf wear", "Previous owner's name" } : new[] { "Minor cover wear" }),
                 PriceMinor = 899 + ((i * 137) % 2400), Currency = "RON", ShippingMinor = i % 4 == 0 ? 0 : 299 + (i % 3) * 100,
-                ImageCount = 1 + (i % 4), CreatedAt = new DateTime(2026, 12, 12 - (i % 12), 10, 0, 0, DateTimeKind.Utc).ToString("O")
+                ImageCount = 1 + (i % 4),
+                ImageUrlsJson = JsonSerializer.Serialize(Enumerable.Range(1, 1 + (i % 4))
+                    .Select(imageNumber => $"https://picsum.photos/seed/booknook-{i + 1}-{imageNumber}/900/1200")
+                    .ToArray()),
+                CreatedAt = new DateTime(2026, 12, 12 - (i % 12), 10, 0, 0, DateTimeKind.Utc).ToString("O")
             });
         }
 
