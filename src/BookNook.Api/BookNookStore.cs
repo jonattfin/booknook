@@ -349,7 +349,7 @@ public sealed class BookNookStore
         new(x.Id, x.DisplayName, x.Email, x.Role, x.Status, x.StorefrontName, x.SalesCount, x.PurchaseCount, x.Rating);
     private static BookTitle MapTitle(BookTitleEntity x) =>
         new(x.Id, x.Isbn, x.Title, JsonSerializer.Deserialize<string[]>(x.AuthorsJson) ?? Array.Empty<string>(),
-            x.Publisher, x.Language, x.PublicationYear, x.CoverColor, x.ActiveListingCount);
+            x.Publisher, x.Language, x.PublicationYear, x.CoverColor, x.CoverImage, x.Summary, x.ActiveListingCount);
     private static Listing MapListing(ListingEntity x) =>
         new(x.Id, x.TitleId, x.SellerId, x.Format, x.Condition, x.Status, x.Description,
             JsonSerializer.Deserialize<string[]>(x.DefectsJson) ?? Array.Empty<string>(),

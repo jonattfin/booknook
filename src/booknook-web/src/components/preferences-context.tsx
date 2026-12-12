@@ -3,7 +3,7 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import type { ReactNode } from "react";
 
-export type AppLocale = "en" | "es" | "fr";
+export type AppLocale = "en" | "es" | "fr" | "ro";
 export type AppTheme = "light" | "dark";
 
 interface PreferencesContextValue {
@@ -22,7 +22,7 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const storedLocale = window.localStorage.getItem("booknook.locale");
     const storedTheme = window.localStorage.getItem("booknook.theme");
-    if (storedLocale === "en" || storedLocale === "es" || storedLocale === "fr")
+    if (storedLocale === "en" || storedLocale === "es" || storedLocale === "fr" || storedLocale === "ro")
       setLocaleState(storedLocale);
     if (storedTheme === "light" || storedTheme === "dark")
       setThemeState(storedTheme);

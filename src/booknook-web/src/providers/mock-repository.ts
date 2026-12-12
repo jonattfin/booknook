@@ -10,6 +10,9 @@ export interface FrontendRepository {
   getMyOrders(): Order[];
   getSellerOrders(): Order[];
   getMembers(): typeof members;
+  getMember(id: string): (typeof members)[number] | undefined;
+  getMemberListings(memberId: string, input?: { limit?: number; offset?: number }): ListingSearchPage;
+  getCommunityMembers(input?: { limit?: number; offset?: number }): { items: typeof members; totalCount: number; limit: number; offset: number; hasNextPage: boolean };
   getAdminMetrics(): typeof marketplaceMetrics;
   getDisputes(): typeof disputes;
   createListing(input: { isbn: string; title?: string; format: Listing["format"]; condition: Listing["condition"]; description: string; priceMinor: number; shippingMinor: number }): Listing;
@@ -38,6 +41,18 @@ export class MockFrontendRepository implements FrontendRepository {
   getMyOrders() { return orders.filter((order) => order.buyerId === currentMember.id); }
   getSellerOrders() { return orders.filter((order) => order.sellerId === currentMember.id); }
   getMembers() { return members; }
+  getMember(id: string) { return members.find((member) => member.id === id); }
+  getMemberListings(memberId: string, input: { limit?: number; offset?: number } = {}): ListingSearchPage {
+    const filtered = listings.filter((listing) => listing.sellerId === memberId);
+    const limit = Math.min(100, Math.max(1, input.limit ?? 12));
+    const offset = Math.max(0, input.offset ?? 0);
+    return { items: filtered.slice(offset, offset + limit), totalCount: filtered.length, limit, offset, hasNextPage: offset + limit < filtered.length };
+  }
+  getCommunityMembers(input: { limit?: number; offset?: number } = {}) {
+    const limit = Math.min(100, Math.max(1, input.limit ?? 10));
+    const offset = Math.max(0, input.offset ?? 0);
+    return { items: members.slice(offset, offset + limit), totalCount: members.length, limit, offset, hasNextPage: offset + limit < members.length };
+  }
   getAdminMetrics() { return marketplaceMetrics; }
   getDisputes() { return disputes; }
   createListing(input: { isbn: string; title?: string; format: Listing["format"]; condition: Listing["condition"]; description: string; priceMinor: number; shippingMinor: number }) {
@@ -52,7 +67,7 @@ export class MockFrontendRepository implements FrontendRepository {
       description: input.description,
       defects: [],
       priceMinor: input.priceMinor,
-      currency: "USD",
+      currency: "RON",
       shippingMinor: input.shippingMinor,
       imageCount: 1,
       createdAt: new Date().toISOString(),

@@ -2,32 +2,47 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Box, Container, Flex, Text } from "@chakra-ui/react";
+import { Box, Button, Container, Flex, Text } from "@chakra-ui/react";
 import { Suspense } from "react";
 import { Logo } from "@/components/logo";
+import { ThemeToggle } from "@/components/theme-toggle";
+import { useCart } from "@/components/cart-context";
+import { usePreferences } from "@/components/preferences-context";
 
 function AppLayoutInner({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const { locale } = usePreferences();
+  const { count } = useCart();
   const isAdmin = pathname.startsWith("/app/admin");
   const isSeller = pathname.startsWith("/app/seller");
+  const labels = {
+    en: ["Search","Community","About","Orders","Favorites","Profile","Listings","Orders","Payouts","Metrics","Members","Listings","Disputes"],
+    es: ["Buscar","Comunidad","Acerca de","Pedidos","Favoritos","Perfil","Anuncios","Pedidos","Pagos","Métricas","Miembros","Anuncios","Disputas"],
+    fr: ["Rechercher","Communauté","À propos","Commandes","Favoris","Profil","Annonces","Commandes","Paiements","Métriques","Membres","Annonces","Litiges"],
+    ro: ["Caută","Comunitate","Despre","Comenzi","Favorite","Profil","Anunțuri","Comenzi","Plăți","Statistici","Membri","Anunțuri","Dispute"],
+  }[locale];
   const links = isAdmin
-    ? [["/app/admin/metrics", "Metrics"], ["/app/admin/members", "Members"], ["/app/admin/listings", "Listings"], ["/app/admin/disputes", "Disputes"]]
+    ? [["/app/admin/metrics", labels[9]], ["/app/admin/members", labels[10]], ["/app/admin/listings", labels[11]], ["/app/admin/disputes", labels[12]]]
     : isSeller
-      ? [["/app/seller/listings", "Listings"], ["/app/seller/orders", "Orders"], ["/app/seller/payouts", "Payouts"]]
-      : [["/search", "Search"], ["/app/orders", "Orders"], ["/app/favorites", "Favorites"], ["/app/profile", "Profile"]];
+      ? [["/app/seller/listings", labels[6]], ["/app/seller/orders", labels[7]], ["/app/seller/payouts", labels[8]]]
+      : [["/search", labels[0]], ["/community", labels[1]], ["/about", labels[2]], ["/app/orders", labels[3]], ["/app/favorites", labels[4]], ["/app/profile", labels[5]]];
 
   return (
-    <Flex minH="100vh" direction="column" bg="var(--background)" color="var(--foreground)">
-      <Box as="header" h="88px" borderBottom="1px solid var(--line)" bg="var(--panel)">
+    <Flex direction="column" bg="var(--background)" color="var(--foreground)">
+      <Box as="header" h="82px" borderBottom="1px solid var(--line)" bg="var(--panel)">
         <Container maxW="1450px" h="full" px={{ base: 4, md: 6 }}>
           <Flex h="full" align="center" justify="space-between" gap={5}>
             <Logo href="/search" compact />
-            <Flex as="nav" align="center" gap="34px" ml="auto">
+            <Flex as="nav" align="center" gap="24px" ml="auto">
               {links.map(([href, label]) => (
                 <Link key={href} href={href} style={{ fontSize: "14px", fontWeight: pathname === href ? "700" : "500", color: pathname === href ? "var(--foreground)" : "var(--muted)", textDecoration: "none" }}>{label}</Link>
               ))}
             </Flex>
-            <Text ml="20px" px={3} py={2} borderRadius="full" bg="var(--panel-raised)" fontSize="sm" fontWeight="700">Cart · 0</Text>
+            <ThemeToggle />
+            <Button asChild size="sm" bg="#d4a72c" color="#332f28" aria-label={`Cart with ${count} books`}><Link href="/app/cart">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="9" cy="20" r="1" fill="currentColor" /><circle cx="18" cy="20" r="1" fill="currentColor" /><path d="M3 4h2l2.4 10.2A2 2 0 009.35 16H18a2 2 0 001.92-1.45L21 9H7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
+              Cart · {count}
+            </Link></Button>
           </Flex>
         </Container>
       </Box>

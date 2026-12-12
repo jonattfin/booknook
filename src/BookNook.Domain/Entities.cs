@@ -23,6 +23,8 @@ public sealed class BookTitleEntity
     public string Language { get; set; } = "English";
     public int PublicationYear { get; set; }
     public string CoverColor { get; set; } = "#31566f";
+    public string CoverImage { get; set; } = string.Empty;
+    public string Summary { get; set; } = string.Empty;
     public int ActiveListingCount { get; set; }
 }
 
@@ -37,7 +39,7 @@ public sealed class ListingEntity
     public string Description { get; set; } = string.Empty;
     public string DefectsJson { get; set; } = "[]";
     public int PriceMinor { get; set; }
-    public string Currency { get; set; } = "USD";
+    public string Currency { get; set; } = "RON";
     public decimal ShippingMinor { get; set; }
     public int ImageCount { get; set; }
     public string CreatedAt { get; set; } = string.Empty;
@@ -53,7 +55,7 @@ public sealed class OrderEntity
     public int ItemSubtotalMinor { get; set; }
     public int ShippingMinor { get; set; }
     public int TotalMinor { get; set; }
-    public string Currency { get; set; } = "USD";
+    public string Currency { get; set; } = "RON";
     public string Status { get; set; } = "Paid";
     public string PaymentReference { get; set; } = string.Empty;
     public string TrackingNumber { get; set; } = string.Empty;

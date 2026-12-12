@@ -5,6 +5,7 @@ import { ApolloClient, HttpLink, InMemoryCache } from "@apollo/client";
 import { ApolloProvider } from "@apollo/client/react";
 import type { ReactNode } from "react";
 import { PreferencesProvider } from "@/components/preferences-context";
+import { CartProvider } from "@/components/cart-context";
 
 const client = new ApolloClient({
   cache: new InMemoryCache(),
@@ -17,7 +18,9 @@ export function Providers({ children }: { children: ReactNode }) {
   return (
     <ApolloProvider client={client}>
       <PreferencesProvider>
-        <ChakraProvider value={defaultSystem}>{children}</ChakraProvider>
+        <CartProvider>
+          <ChakraProvider value={defaultSystem}>{children}</ChakraProvider>
+        </CartProvider>
       </PreferencesProvider>
     </ApolloProvider>
   );

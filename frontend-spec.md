@@ -2,419 +2,227 @@
 
 ## Purpose
 
-This document specifies the first frontend implementation for the used-book
-marketplace MVP. The frontend prototype uses deterministic mock data and
-stateful interactions before GraphQL/backend integration.
+This specification describes the current Romania-first BookNook prototype.
+The frontend uses deterministic mock data behind a repository boundary and
+prepares the UI for GraphQL integration.
 
-The implementation follows `project-idea.md`, `architecture.md`, and
-`backend-spec.md`.
+## Brand and Appearance
 
-## Scope
+The visual direction is warm, editorial, accessible, and modern:
 
-### Included
-
-- Responsive public landing page
-- Search and listing detail views
-- Buyer favorites and cart
-- Checkout and order history
-- Seller listing creation and management
-- Seller order fulfillment
-- Payout summary
-- Tracking and delivery confirmation
-- Return and dispute flows
-- Ratings and reports
-- Administrator members, listings, orders, and disputes
-- Loading, empty, success, validation, and error states
-
-### Excluded
-
-- Real authentication or payments
-- Live carrier integrations
-- Native mobile applications
-- Auctions or bidding
-- Real-time chat
-- International shipping
-- Digital or audiobook products
-- Lending, borrowing, lockers, hubs, or custody workflows
-
-## Prototype Assumptions
-
-| Setting | Prototype value |
-|---|---|
-| Currency | USD |
-| Seller ship deadline | 3 business days |
-| Buyer acceptance window | 14 days |
-| Default condition | Good |
-| Maximum listing photos | 8 |
-| Cart quantity per listing | 1 |
-| MVP shipping | Flat or seller-defined domestic shipping |
-| Role preview | Buyer, Seller, Administrator |
+- primary light background: white;
+- primary dark background: real black;
+- forest green as a community/environmental accent;
+- mustard gold as the primary action and highlight;
+- coral as a small complementary accent;
+- cream for limited warm surfaces;
+- 82px public and member headers;
+- rounded 4px/6px cards and compact controls;
+- transparent outline controls;
+- icon plus text for actions;
+- 48px text fields;
+- 36px standard action buttons;
+- 32px follow and compact controls.
 
 ## Information Architecture
 
 ```text
 /
+/about
 /login
 /onboarding
 /search
-/books/[titleId]
+/community
+/community/[memberId]
 /listings/[listingId]
-
-/app
-  /cart
-  /checkout
-  /orders
-  /orders/[orderId]
-  /favorites
-  /seller
-    /listings
-    /listings/new
-    /listings/[listingId]
-    /orders
-    /payouts
-  /profile
-  /admin
-    /metrics
-    /members
-    /listings
-    /orders
-    /disputes
+/app/cart
+/app/checkout
+/app/orders
+/app/orders/[orderId]
+/app/favorites
+/app/profile
+/app/seller/listings
+/app/seller/listings/new
+/app/seller/orders
+/app/seller/payouts
+/app/admin/metrics
+/app/admin/members
+/app/admin/listings
+/app/admin/orders
+/app/admin/disputes
 ```
 
-## Public and Member Layout
+## Header
 
-### Public Layout
+Every public/member header should show:
 
-- Header: BookNook wordmark, Search, Sell a Book, Favorites, Cart, Sign in
-- Landing page: used-book value proposition, search, featured listings, seller
-  call-to-action, and trust explanation
-- Footer: terms, privacy, seller policy, and support placeholders
+- BookNook logo;
+- right-aligned text navigation;
+- theme toggle;
+- cart button with live count;
+- sign-in control on public pages.
+
+Member navigation:
 
-### Buyer/Seller Layout
+- Search;
+- Community;
+- About;
+- Orders;
+- Favorites;
+- Profile;
+- cart.
 
-- Desktop: fixed left navigation and top utility bar
-- Mobile: compact header and bottom or drawer navigation
-- Buyer navigation: Search, Favorites, Cart, Orders, Profile
-- Seller navigation: Listings, Seller Orders, Payouts
-- Utility: notification indicator, role switch, cart count, account menu
+Seller and administrator routes use role-specific navigation in the same
+header shell.
+
+Footer:
+
+- logo and description;
+- Explore, Sell a book, Profile, Community, and About links;
+- language NativeSelect;
+- environmental and circular-economy rights copy.
 
-## Reusable Components
+## Localization
 
-Create components under `src/components`:
+Supported locales:
 
-| Component | Responsibility |
-|---|---|
-| `AppShell` | Public/buyer/seller/admin layout selection |
-| `BookCover` | Cover image with title/author fallback |
-| `ListingCard` | Listing price, condition, seller, shipping, and photo |
-| `ListingDetails` | Bibliographic and listing details |
-| `ConditionBadge` | Like New, Very Good, Good, Acceptable, or Poor |
-| `ListingStatusBadge` | Draft, active, reserved, sold, removed, or suspended |
-| `OrderStatusBadge` | Payment, shipment, delivery, completion, or exception |
-| `PriceSummary` | Subtotal, shipping, tax, fees, and total |
-| `ShippingSelector` | Shipping method and estimated delivery |
-| `PhotoGallery` | Listing photo carousel and upload preview |
-| `SearchBar` | Title, author, and ISBN search |
-| `FilterPanel` | Condition, format, price, and shipping filters |
-| `SellerSummary` | Rating, completed sales, and response context |
-| `OrderTimeline` | Append-only order event timeline |
-| `TrackingCard` | Carrier, tracking number, status, and delivery estimate |
-| `RatingForm` | Buyer/seller rating and optional comment |
-| `IssueForm` | Report or return category, description, and photos |
-| `ConfirmDialog` | Purchase, remove, refund, or state-changing confirmation |
-| `DataTable` | Responsive administration and seller tables |
-| `MetricCard` | Marketplace-health metrics |
-| `EmptyState` | Icon, explanation, and primary action |
-| `LoadingSkeleton` | Route and card loading presentation |
+- English;
+- Spanish;
+- French;
+- Romanian.
+
+Locale selection is persisted in local storage and updates:
 
-Keep components presentational except for small local interactions. Do not
-duplicate backend domain state in frontend stores.
+- document language;
+- public and member navigation;
+- landing, search, and community copy;
+- footer copy;
+- list and pagination labels.
 
-## Page Specifications
+## Landing Page
 
-### `/` - Landing Page
+The homepage includes:
 
-Required content:
+- split editorial hero;
+- large headline;
+- Explore books and Meet the community actions;
+- historical hand-drawn Romania activity map;
+- 20 Romanian city points;
+- five-city purchase activity cycle, rotating every 3.5 seconds;
+- live purchase card beneath the map;
+- community impact metrics;
+- 8 recently listed books;
+- 4-column desktop grid;
+- 2-column tablet and 1-column mobile grid.
 
-- Hero: "Find your next read for less."
-- Search and "Sell a Book" actions
-- Three-step overview: list, buy, ship
-- Featured and recently added listings
-- Seller trust and buyer-protection explanation
+The map must use a flat illustrated style. It must not use Leaflet or remote
+map tiles.
 
-### `/login`
+## Community Page
 
-Prototype sign-in:
+The community page shows 20 members, paginated, with:
 
-- Email form
-- Continue action
-- Role preview choices: Buyer, Seller, Administrator
-- Development-only explanatory copy
+- avatar;
+- name;
+- Romanian city;
+- biography;
+- 50-book indicator;
+- follow/following control;
+- three favorite-book covers.
 
-### `/onboarding`
+Follow state is interactive and local to the prototype. Member names link to
+the member bookshelf.
 
-Required fields:
+## Member Bookshelf
 
-- Display name
-- Country and postal code
-- Buyer/seller preferences
-- Marketplace policies acknowledgment
-- Optional storefront name
+`/community/[memberId]` shows:
 
-### `/search`
+- storefront name;
+- member name;
+- location;
+- rating;
+- biography;
+- follow/following control;
+- 12 books per page;
+- 4-column desktop grid;
+- unavailable/sold/reserved states.
 
-Purpose: discover used-book listings.
+## Search Page
 
-Required content:
+Search shows:
 
-- Search field
-- Condition, format, price, and shipping filters
-- Sort: relevance, newest, price ascending, or price descending
-- Grid/list mode
-- Listing cards
-- Pagination or load-more
+- one Chakra text input;
+- outline search icon button;
+- 8 books per page;
+- 4-column desktop grid;
+- 2-column tablet grid;
+- 1-column mobile grid;
+- page previous/next outline icon buttons;
+- cover, title, summary, condition, format, and RON price.
 
-Actions:
+Shipping is not shown in search results.
 
-- Open listing details
-- Add active listing to favorites
-- Add active listing to cart
+## Listing Detail
 
-### `/books/[titleId]`
+`/listings/[listingId]` shows:
 
-Purpose: show all listings for a title.
+- 4-photo carousel;
+- thumbnail selection;
+- previous/next outline icon controls;
+- 1/4 photo indicator;
+- title, ISBN, summary, condition, format;
+- RON price;
+- seller description and defects;
+- seller identity and "View bookshelf";
+- Add to cart only; no Buy now action;
+- 8 related books in a 4-column desktop grid.
 
-Required content:
+Sold and reserved listings do not enter cart.
 
-- Bibliographic details
-- Cover and edition summary
-- Available listing count
-- Lowest price
-- Listing cards
-- Related titles
+## Cart
 
-### `/listings/[listingId]`
+`/app/cart` shows:
 
-Purpose: show a listing and seller terms.
+- persistent selected listings;
+- cover, title, condition, format, and price;
+- remove and clear controls;
+- subtotal;
+- checkout link;
+- shipping calculated at checkout;
+- empty-cart state.
 
-Required content:
+Cart count is persistent in localStorage and shown in every header.
 
-- Photo gallery
-- Title, edition, format, and ISBN
-- Condition and defects
-- Seller description
-- Price and shipping options
-- Seller rating
-- Estimated delivery
-- Buy now and Add to Cart actions
-- Report listing action
+## Checkout
 
-Rules:
+Checkout includes:
 
-- Sold, reserved, and removed listings cannot enter cart;
-- Shipping and tax totals are calculated only at checkout;
-- Exact private seller address is never displayed.
+- shipping address;
+- shipping method;
+- order summary;
+- shipping and final total;
+- place-order outline icon control.
 
-### `/app/cart`
+## Favorites and Orders
 
-Required content:
+Favorites show cover-backed listing cards.
 
-- Listing rows
-- Quantity fixed at one
-- Remove action
-- Shipping estimate
-- Price summary
-- Continue to checkout action
+Orders show cover-backed purchase cards and status.
 
-The UI must revalidate each listing before payment.
+Order details show the listing cover, status, total, carrier, and tracking.
 
-### `/app/checkout`
+## Seller and Profile
 
-Required fields:
+Seller listings show cover-backed inventory rows and outline actions.
 
-- Shipping address
-- Shipping method
-- Order summary
-- Marketplace policy acknowledgment
-- Mock payment form or provider redirect state
+Profile and listing creation use Chakra Input and NativeSelect controls.
 
-Actions:
+## About Page
 
-- Change address or shipping
-- Place order
-- Show payment pending, success, and failure states
+About includes:
 
-Successful checkout opens `/app/orders/[orderId]`.
-
-### `/app/orders`
-
-Required content:
-
-- Tabs: Active, Delivered, Completed, Canceled
-- Order ID
-- Listing summary
-- Status
-- Tracking
-- Expected and actual delivery dates
-- Open order action
-
-### `/app/orders/[orderId]`
-
-Required content:
-
-- Order status timeline
-- Listing snapshot
-- Shipping address status
-- Item subtotal and shipping
-- Payment status
-- Tracking
-- Confirm receipt action
-- Request return or dispute action
-- Rating action after completion
-
-### `/app/favorites`
-
-Required content:
-
-- Saved listings
-- Availability status
-- Price change indicators
-- Remove and move-to-cart actions
-
-### `/app/seller/listings`
-
-Required content:
-
-- Draft, active, reserved, sold, removed, and suspended tabs
-- Listing photo and title
-- Price and condition
-- View count or favorite count
-- Edit, publish, remove, and duplicate actions
-
-### `/app/seller/listings/new`
-
-Required fields:
-
-- ISBN lookup
-- Manual title/edition details
-- Format
-- Condition
-- Description and defects
-- Photos
-- Price and currency
-- Shipping options
-- Listing preview
-- Publish action
-
-Behavior:
-
-- Known ISBN prepopulates metadata;
-- Unknown ISBN reveals manual-entry fields;
-- Missing required fields block publish;
-- Success opens the listing detail or seller listing list.
-
-### `/app/seller/listings/[listingId]`
-
-Required content:
-
-- Listing summary
-- Edit fields
-- Status controls
-- Favorites and view activity
-- Order link when sold or reserved
-- Remove confirmation
-
-### `/app/seller/orders`
-
-Required content:
-
-- Paid, awaiting shipment, shipped, delivered, and disputed tabs
-- Buyer display name
-- Listing summary
-- Ship deadline
-- Tracking status
-- Mark shipped action
-- Open dispute action
-
-### `/app/seller/payouts`
-
-Required content:
-
-- Available balance
-- Pending balance
-- Payout history
-- Order and fee breakdown
-- Next payout date
-
-### `/app/profile`
-
-Required fields:
-
-- Display name
-- Email
-- Shipping addresses
-- Seller storefront name
-- Payout setup status
-- Marketplace rules acknowledgment
-
-Required summaries:
-
-- Purchases
-- Sales
-- Ratings
-- Account status
-
-### `/app/admin/metrics`
-
-Required content:
-
-- Active listings
-- Completed sales
-- Checkout conversion
-- Payment failure rate
-- Dispute rate
-- Ship-late percentage
-- Refund volume
-
-### `/app/admin/members`
-
-Required content:
-
-- Member search
-- Status
-- Buyer/seller history
-- Rating summary
-- Suspend or restore actions
-- Audit timeline
-
-### `/app/admin/listings`
-
-Required content:
-
-- Listing search
-- Report count
-- Listing status
-- Seller details
-- Suspend/remove/restore actions
-- Audit timeline
-
-### `/app/admin/orders`
-
-Required content:
-
-- Order search
-- Payment and fulfillment state
-- Seller and buyer context
-- Shipment and refund history
-- Administrative refund action
-
-### `/app/admin/disputes`
-
-Required content:
-
-- Open and in-review disputes
-- Category
-- Order snapshot
-- Evidence
-- Buyer/seller notes
-- Resolve, reject, or partial-refund actions
+- "Every book deserves another chapter.";
+- circular-economy, 1% for the Planet, and tree-planting explanation;
+- Meet our founders;
+- two founder cards with portraits, role icon, name, and biography;
+- cubist, stylized, Transylvanian-inspired book-tree image.

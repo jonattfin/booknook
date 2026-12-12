@@ -1,23 +1,27 @@
 :root {
   color-scheme: light;
   --background: #ffffff;
-  --foreground: #1d1f24;
-  --brand: #b53d57;
-  --brand-dark: #922d43;
-  --muted: #6f737b;
-  --line: #e6e7e9;
+  --foreground: #000000;
+  --brand: #d4a72c;
+  --brand-dark: #276749;
+  --complement: #276749;
+  --complement-soft: #e5eee7;
+  --accent: #ef806b;
+  --accent-soft: #ffe8df;
+  --muted: #6b6b6b;
+  --line: #dfe4d8;
   --panel: #ffffff;
-  --panel-raised: #f7f8f9;
+  --panel-raised: #f7f7f5;
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --background: #17181c;
-  --foreground: #f4f4f5;
-  --muted: #a7a9b0;
-  --line: #36383f;
-  --panel: #202127;
-  --panel-raised: #292b32;
+  --background: #000000;
+  --foreground: #ffffff;
+  --muted: #b8b8b8;
+  --line: #303030;
+  --panel: #0a0a0a;
+  --panel-raised: #171717;
   --shadow: rgba(0, 0, 0, 0.32);
   --inverse: #17181c;
   --inverse-foreground: #f4f4f5;
@@ -31,9 +35,9 @@
 }
 
 :root:not([data-theme="dark"]) {
-  --shadow: rgba(29, 31, 36, 0.08);
-  --inverse: #1d1f24;
-  --inverse-foreground: #ffffff;
+  --shadow: rgba(41, 38, 30, 0.10);
+  --inverse: #276749;
+  --inverse-foreground: #fffaf0;
 }
 
 html {
@@ -46,12 +50,19 @@ body {
   overflow-x: hidden;
 }
 
+body::before {
+  content: none;
+}
+
 body {
   min-height: 100%;
   display: flex;
   flex-direction: column;
   color: var(--foreground);
   background: var(--background);
+  background-image:
+    radial-gradient(circle at 12% 8%, rgba(212, 167, 44, 0.12), transparent 22rem),
+    radial-gradient(circle at 88% 18%, rgba(239, 128, 107, 0.08), transparent 24rem);
   font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -75,14 +86,42 @@ textarea {
   font: inherit;
 }
 
-.chakra-button {
-  min-height: 44px;
-  padding-inline: 18px;
+.chakra-input {
+  min-height: 48px;
   border-radius: 12px;
+  border-width: 1px;
+  border-color: var(--line);
+  background: var(--panel);
+  color: var(--foreground);
+  box-shadow: none;
+  padding-inline: 16px;
+}
+
+.chakra-input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+.chakra-input:focus,
+.chakra-input[data-focus] {
+  border-color: var(--complement);
+  box-shadow: 0 0 0 3px var(--complement-soft);
+}
+
+.chakra-button {
+  min-height: 36px;
+  padding-inline: 14px;
+  border-radius: 4px;
   font-weight: 750;
   letter-spacing: -0.01em;
   gap: 8px;
-  box-shadow: 0 3px 0 var(--line), 0 8px 18px var(--shadow);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  background: #d4a72c;
+  color: #332f28;
+  box-shadow: 0 5px 18px var(--shadow);
   transition:
     transform 160ms ease,
     box-shadow 160ms ease,
@@ -92,7 +131,7 @@ textarea {
 
 .chakra-button:hover:not(:disabled) {
   transform: translateY(-2px);
-  box-shadow: 0 5px 0 var(--line), 0 12px 24px var(--shadow);
+  box-shadow: 0 9px 24px var(--shadow);
 }
 
 .chakra-button:active:not(:disabled) {
@@ -101,11 +140,17 @@ textarea {
 }
 
 .chakra-button[data-variant="outline"] {
-  border-width: 1px;
-  border-color: var(--line);
-  background: var(--panel);
+  border-width: 0;
+  background: transparent;
   color: var(--foreground);
-  box-shadow: 0 3px 0 var(--line), 0 8px 18px var(--shadow);
+  box-shadow: none;
+}
+
+:root[data-theme="dark"] .chakra-button[data-variant="outline"] {
+  border-width: 0;
+  color: #ffffff;
+  background: transparent;
+  box-shadow: none;
 }
 
 .chakra-button[data-variant="ghost"] {
@@ -120,6 +165,110 @@ textarea {
 }
 
 ::selection {
-  background: #ddd8ff;
-  color: #17181c;
+  background: #f5dfa1;
+  color: #332f28;
+}
+
+.book-card {
+  transition:
+    transform 220ms ease,
+    box-shadow 220ms ease,
+    border-color 220ms ease;
+  overflow: hidden;
+}
+
+.book-card:hover {
+  transform: translateY(-6px);
+  border-color: #81b7b2;
+  box-shadow: 0 18px 38px rgba(40, 93, 90, 0.14), 0 4px 0 rgba(212, 167, 44, 0.28);
+}
+
+.book-card .book-cover {
+  transition:
+    transform 320ms cubic-bezier(.2,.8,.2,1),
+    filter 220ms ease;
+}
+
+.book-card:hover .book-cover {
+  transform: scale(1.035);
+  filter: saturate(1.06) contrast(1.02);
+}
+
+.watercolor-map {
+  background:
+    linear-gradient(45deg, rgba(39,103,73,.06) 25%, transparent 25%, transparent 75%, rgba(39,103,73,.06) 75%),
+    linear-gradient(-45deg, rgba(39,103,73,.06) 25%, transparent 25%, transparent 75%, rgba(39,103,73,.06) 75%),
+    #276749;
+  background-size: 18px 18px;
+  width: 100%;
+  height: 100%;
+  min-height: 420px;
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+
+.watercolor-map .leaflet-map-pane {
+  z-index: 200;
+}
+
+.watercolor-map .leaflet-tile-pane {
+  z-index: 200;
+  opacity: 1;
+}
+
+.watercolor-map .leaflet-tile {
+  opacity: 1;
+  visibility: visible;
+}
+
+.watercolor-map .leaflet-tile-pane {
+  filter: grayscale(.82) sepia(.38) saturate(.55) hue-rotate(330deg) brightness(.62) contrast(1.32);
+  opacity: .82;
+}
+
+.watercolor-map::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 400;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 68% 28%, rgba(188, 162, 92, .12), transparent 18%),
+    radial-gradient(circle at 42% 58%, rgba(232, 224, 197, .08), transparent 28%),
+    rgba(17, 21, 18, .52);
+  mix-blend-mode: soft-light;
+}
+
+.watercolor-map::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 399;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 55% 48%, rgba(245, 232, 187, .08), transparent 18%),
+    linear-gradient(135deg, rgba(12, 13, 11, .38), transparent 55%, rgba(5, 7, 6, .58));
+  box-shadow: inset 0 0 100px rgba(5, 7, 6, .72);
+}
+
+.watercolor-map .leaflet-control-attribution {
+  display: none;
+}
+
+.watercolor-map .leaflet-control-container {
+  display: none;
+}
+
+.active-watercolor-marker {
+  animation: map-pulse 1.8s ease-out infinite;
+  filter: drop-shadow(0 4px 8px rgba(111, 26, 24, .45));
+  outline: 1px solid #fffdf7;
+  outline-offset: 3px;
+}
+
+@keyframes map-pulse {
+  0% { stroke-opacity: 1; }
+  50% { stroke-opacity: .35; }
+  100% { stroke-opacity: 1; }
 }

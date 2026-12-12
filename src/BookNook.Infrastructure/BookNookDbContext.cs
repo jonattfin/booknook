@@ -48,41 +48,79 @@ public static class BookNookSeed
     {
         if (context.Members.Any()) return;
 
-        context.Members.AddRange(
-            new MemberEntity { Id = "member-1", DisplayName = "Jamie Rivera", Email = "jamie@example.com", Role = "buyerSeller", Status = "Active", StorefrontName = "Jamie's Book Shelf", SalesCount = 12, PurchaseCount = 8, Rating = 4.9m },
-            new MemberEntity { Id = "member-2", DisplayName = "Morgan Chen", Email = "morgan@example.com", Role = "seller", Status = "Active", StorefrontName = "Second Chapter", SalesCount = 31, PurchaseCount = 4, Rating = 4.8m },
-            new MemberEntity { Id = "member-3", DisplayName = "Sam Patel", Email = "sam@example.com", Role = "buyer", Status = "Active", StorefrontName = "", SalesCount = 0, PurchaseCount = 5, Rating = 5m },
-            new MemberEntity { Id = "member-4", DisplayName = "Taylor Brooks", Email = "taylor@example.com", Role = "administrator", Status = "Active", StorefrontName = "BookNook Admin", SalesCount = 0, PurchaseCount = 0, Rating = 5m });
+        var memberNames = new[]
+        {
+            ("Ana Popescu","Raftul Anei","buyerSeller"), ("Andrei Ionescu","Raftul lui Andrei","seller"),
+            ("Mara Dumitrescu","Raftul Marei","buyer"), ("Matei Stan","Raftul lui Matei","buyerSeller"),
+            ("Elena Radu","Raftul Elenei","seller"), ("Ioana Marinescu","Raftul Ioanei","buyerSeller"),
+            ("Alexandru Dobre","Raftul lui Alexandru","seller"), ("Mihai Enache","Raftul lui Mihai","buyerSeller"),
+            ("Ruxandra Petre","Raftul Ruxandrei","seller"), ("Stefan Vlad","Raftul lui Stefan","buyerSeller"),
+            ("Irina Neagu","Raftul Irinei","buyerSeller"), ("Cezar Barbu","Raftul lui Cezar","seller"),
+            ("Larisa Pavel","Raftul Larisei","buyerSeller"), ("Victor Tudor","Raftul lui Victor","seller"),
+            ("Cristina Ilie","Raftul Cristinei","buyerSeller"), ("Bogdan Stoica","Raftul lui Bogdan","seller"),
+            ("Diana Popa","Raftul Dianei","buyerSeller"), ("Florin Matei","Raftul lui Florin","seller"),
+            ("Teodora Nistor","Raftul Teodorei","buyerSeller"), ("Cosmin Radulescu","Raftul lui Cosmin","seller")
+        };
+        for (var i = 0; i < memberNames.Length; i++)
+        {
+            context.Members.Add(new MemberEntity
+            {
+                Id = $"member-{i + 1}", DisplayName = memberNames[i].Item1, Email = $"{memberNames[i].Item1.ToLowerInvariant().Replace(' ', '.')}@example.com",
+                Role = memberNames[i].Item3, Status = "Active", StorefrontName = memberNames[i].Item2,
+                SalesCount = 8 + ((i * 7) % 28), PurchaseCount = 4 + ((i * 5) % 19), Rating = 4.6m + (i % 4) * 0.1m
+            });
+        }
 
         var seedTitles = new[]
         {
-            ("title-1","9780307887436","The Martian","Andy Weir","Crown","English",2014,"#b95b3d"),
-            ("title-2","9780062316110","The Alchemist","Paulo Coelho","HarperOne","English",2014,"#d3a64a"),
-            ("title-3","9780593135204","The Midnight Library","Matt Haig","Viking","English",2020,"#31566f"),
-            ("title-4","9780385547345","Lessons in Chemistry","Bonnie Garmus","Doubleday","English",2022,"#648f86"),
-            ("title-5","9780735211292","Atomic Habits","James Clear","Avery","English",2018,"#f0a23a"),
-            ("title-6","9780525555377","Tomorrow, and Tomorrow, and Tomorrow","Gabrielle Zevin","Knopf","English",2022,"#7c8bb5"),
+            ("The Martian","Andy Weir","A stranded astronaut uses ingenuity to survive alone on Mars."),
+            ("The Alchemist","Paulo Coelho","A shepherd follows a recurring dream toward a life-changing journey."),
+            ("The Midnight Library","Matt Haig","A library offers glimpses into the lives that might have been."),
+            ("Lessons in Chemistry","Bonnie Garmus","A determined chemist becomes an unlikely television cooking star."),
+            ("Atomic Habits","James Clear","A practical guide to building good habits and removing bad ones."),
+            ("Tomorrow, and Tomorrow, and Tomorrow","Gabrielle Zevin","Two friends build a creative partnership through the world of games."),
+            ("Project Hail Mary","Andy Weir","A lone astronaut awakens to an impossible interstellar mission."),
+            ("Circe","Madeline Miller","An exiled goddess discovers her power, voice, and place in the world."),
+            ("The Housemaid","Freida McFadden","A polished home hides a dangerous secret."),
+            ("Dune","Frank Herbert","An heir is swept into a struggle for a desert planet."),
+            ("Pachinko","Min Jin Lee","Four generations of a Korean family pursue belonging."),
+            ("Kindred","Octavia E. Butler","A modern woman is pulled into antebellum Maryland."),
+            ("The Silent Patient","Alex Michaelides","A therapist pursues the reason an artist stopped speaking."),
+            ("Remarkably Bright Creatures","Shelby Van Pelt","A widow and an observant octopus form an unlikely friendship."),
+            ("The Name of the Rose","Umberto Eco","A medieval monastery becomes the scene of a labyrinthine mystery.")
         };
-        foreach (var item in seedTitles)
+        var palette = new[] { "#b95b3d","#d3a64a","#31566f","#648f86","#f0a23a","#7c8bb5","#9b4d4d","#4f7a67","#9b5f78","#6b6fa3" };
+        for (var i = 0; i < 1000; i++)
+        {
+            var seed = seedTitles[i % seedTitles.Length];
+            var edition = i / seedTitles.Length + 1;
             context.Titles.Add(new BookTitleEntity
             {
-                Id = item.Item1,
-                Isbn = item.Item2,
-                Title = item.Item3,
-                AuthorsJson = JsonSerializer.Serialize(new[] { item.Item4 }),
-                Publisher = item.Item5,
-                Language = item.Item6,
-                PublicationYear = item.Item7,
-                CoverColor = item.Item8,
-                ActiveListingCount = item.Item1 == "title-1" ? 2 : 1
+                Id = $"title-{i + 1}", Isbn = $"978{1000000000 + i:D10}",
+                Title = edition == 1 ? seed.Item1 : $"{seed.Item1}: Edition {edition}",
+                AuthorsJson = JsonSerializer.Serialize(new[] { seed.Item2 }),
+                Publisher = new[] { "Crown","HarperOne","Viking","Doubleday","Avery" }[i % 5],
+                Language = "English", PublicationYear = 2014 + (i % 12), CoverColor = palette[i % palette.Length],
+                CoverImage = $"https://picsum.photos/seed/booknook-{i + 1}/600/900", Summary = seed.Item3, ActiveListingCount = 1
             });
+        }
 
-        context.Listings.AddRange(
-            new ListingEntity { Id = "listing-1", TitleId = "title-1", SellerId = "member-2", Format = "Paperback", Condition = "VeryGood", Status = "Active", Description = "Clean copy with a tight spine.", DefectsJson = "[\"Minor cover wear\"]", PriceMinor = 1299, ShippingMinor = 499, ImageCount = 3, CreatedAt = "2026-12-10T10:00:00Z" },
-            new ListingEntity { Id = "listing-2", TitleId = "title-1", SellerId = "member-1", Format = "Hardcover", Condition = "Good", Status = "Active", Description = "Lightly read, no writing inside.", DefectsJson = "[\"Softened corners\"]", PriceMinor = 1599, ShippingMinor = 399, ImageCount = 2, CreatedAt = "2026-12-09T10:00:00Z" },
-            new ListingEntity { Id = "listing-3", TitleId = "title-2", SellerId = "member-2", Format = "Paperback", Condition = "LikeNew", Status = "Active", Description = "Unread copy in excellent condition.", DefectsJson = "[]", PriceMinor = 1199, ShippingMinor = 399, ImageCount = 4, CreatedAt = "2026-12-08T10:00:00Z" },
-            new ListingEntity { Id = "listing-4", TitleId = "title-3", SellerId = "member-1", Format = "Hardcover", Condition = "Acceptable", Status = "Sold", Description = "Library copy with stamps.", DefectsJson = "[\"Library stamps\",\"Creased dust jacket\"]", PriceMinor = 999, ShippingMinor = 499, ImageCount = 2, CreatedAt = "2026-12-07T10:00:00Z" },
-            new ListingEntity { Id = "listing-5", TitleId = "title-4", SellerId = "member-2", Format = "Paperback", Condition = "Good", Status = "Active", Description = "One highlighted passage.", DefectsJson = "[\"One highlighted passage\"]", PriceMinor = 1099, ShippingMinor = 299, ImageCount = 3, CreatedAt = "2026-12-06T10:00:00Z" });
+        var conditions = new[] { "LikeNew","VeryGood","Good","Acceptable","Poor" };
+        var formats = new[] { "Paperback","Hardcover","Other" };
+        for (var i = 0; i < 1000; i++)
+        {
+            var condition = conditions[(i * 3) % conditions.Length];
+            context.Listings.Add(new ListingEntity
+            {
+                Id = $"listing-{i + 1}", TitleId = $"title-{i + 1}", SellerId = $"member-{(i % 20) + 1}",
+                Format = formats[i % formats.Length], Condition = condition,
+                Status = i % 11 == 0 ? "Sold" : i % 7 == 0 ? "Reserved" : "Active",
+                Description = "A clearly described copy from a passionate BookNook reader.",
+                DefectsJson = JsonSerializer.Serialize(condition == "LikeNew" ? Array.Empty<string>() : condition == "Acceptable" ? new[] { "Shelf wear", "Previous owner's name" } : new[] { "Minor cover wear" }),
+                PriceMinor = 899 + ((i * 137) % 2400), Currency = "RON", ShippingMinor = i % 4 == 0 ? 0 : 299 + (i % 3) * 100,
+                ImageCount = 1 + (i % 4), CreatedAt = new DateTime(2026, 12, 12 - (i % 12), 10, 0, 0, DateTimeKind.Utc).ToString("O")
+            });
+        }
 
         context.Orders.AddRange(
             new OrderEntity { Id = "order-1", BuyerId = "member-3", SellerId = "member-1", ListingId = "listing-4", ListingTitleSnapshot = "The Midnight Library", ItemSubtotalMinor = 999, ShippingMinor = 499, TotalMinor = 1498, Status = "Shipped", PaymentReference = "pi_demo_1", TrackingNumber = "940011820", Carrier = "USPS", CreatedAt = "2026-12-08T12:00:00Z" },

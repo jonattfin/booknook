@@ -1,0 +1,104 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+import { Avatar, Box, Button, Flex, Heading, SimpleGrid, Text } from "@chakra-ui/react";
+import { mockRepository } from "@/providers/mock-repository";
+import { PageHeader } from "@/components/shared";
+import { PublicHeader } from "@/components/public-header";
+import { usePreferences } from "@/components/preferences-context";
+
+export default function CommunityPage() {
+  const { locale } = usePreferences();
+  const copy = {
+    en: { title: "The BookNook community", description: "Meet readers and explore the books they have to offer.", follow: "Follow", following: "Following", favorites: "Favorite books", previous: "Previous", next: "Next" },
+    es: { title: "La comunidad BookNook", description: "Conoce lectores y explora los libros que ofrecen.", follow: "Seguir", following: "Siguiendo", favorites: "Libros favoritos", previous: "Anterior", next: "Siguiente" },
+    fr: { title: "La communauté BookNook", description: "Rencontrez les lecteurs et découvrez leurs livres.", follow: "Suivre", following: "Suivi", favorites: "Livres favoris", previous: "Précédent", next: "Suivant" },
+    ro: { title: "Comunitatea BookNook", description: "Cunoaște cititorii și explorează cărțile lor.", follow: "Urmărește", following: "Urmărești", favorites: "Cărți favorite", previous: "Anterior", next: "Următor" },
+  }[locale];
+  const [offset, setOffset] = useState(0);
+  const [followed, setFollowed] = useState<Record<string, boolean>>({});
+  const limit = 20;
+  const page = mockRepository.getCommunityMembers({ limit, offset });
+  const pageCount = Math.ceil(page.totalCount / limit);
+
+  return (
+    <>
+      <PublicHeader />
+      <PageHeader title={copy.title} description={copy.description} />
+      <SimpleGrid columns={{ base: 1, md: 2 }} gap={4}>
+        {page.items.map((member) => {
+          const listings = mockRepository.getMemberListings(member.id);
+          const memberIndex = Number(member.id.split("-")[1]) - 1;
+          const favoriteListings = mockRepository.searchListings({ limit: 100 }).items
+            .filter((listing) => listing.id !== listings.items[0]?.id)
+            .slice(memberIndex * 3, memberIndex * 3 + 3);
+          return (
+            <Box key={member.id} className="book-card" p={5} borderRadius="20px" bg="var(--panel)" border="1px solid var(--line)">
+                <Flex align="center" gap={4}>
+                  <Avatar.Root size="xl"><Avatar.Image src={member.avatarUrl} /><Avatar.Fallback>{member.name.slice(0, 2)}</Avatar.Fallback></Avatar.Root>
+                  <Link href={`/community/${member.id}`} style={{ flex: 1, textDecoration: "none", color: "inherit" }}>
+                    <Heading size="sm">{member.name}</Heading>
+                    <Text fontSize="sm" color="var(--muted)">{member.location}</Text>
+                  </Link>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    h="32px"
+                    px={3}
+                    fontSize="xs"
+                    aria-label={followed[member.id] ? `Unfollow ${member.name}` : `Follow ${member.name}`}
+                    onClick={() => setFollowed((current) => ({ ...current, [member.id]: !current[member.id] }))}
+                  >
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                      {followed[member.id] ? (
+                        <path d="M5 12l4 4L19 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                      ) : (
+                        <path d="M12 5v14M5 12h14" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+                      )}
+                    </svg>
+                    {followed[member.id] ? copy.following : copy.follow}
+                  </Button>
+                  <Text px={3} py={1} borderRadius="full" bg="var(--panel-raised)" fontSize="sm" fontWeight="800">{listings.totalCount} books</Text>
+                </Flex>
+                <Text mt={4} color="var(--muted)" lineHeight="1.6">{member.bio}</Text>
+                <Box mt={4}>
+                  <Text mb={2} fontSize="xs" color="var(--muted)" textTransform="uppercase" letterSpacing="0.08em" fontWeight="800">{copy.favorites}</Text>
+                  <Flex gap={2}>
+                    {favoriteListings.map((listing) => {
+                      const title = mockRepository.getBookTitle(listing.titleId);
+                      return (
+                        <Link key={listing.id} href={`/listings/${listing.id}`}>
+                          <Box
+                            className="book-cover"
+                            w="72px"
+                            h="108px"
+                            borderRadius="10px"
+                            backgroundImage={`url(${title?.coverImage})`}
+                            backgroundSize="cover"
+                            backgroundPosition="center"
+                            boxShadow="0 6px 16px var(--shadow)"
+                          />
+                        </Link>
+                      );
+                    })}
+                  </Flex>
+                </Box>
+            </Box>
+          );
+        })}
+      </SimpleGrid>
+      <Flex mt={8} justify="space-between" align="center">
+        <Button variant="outline" aria-label="Previous page" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - limit))}>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M15 18l-6-6 6-6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
+          {copy.previous}
+        </Button>
+        <Text color="var(--muted)" fontSize="sm">Page {Math.floor(offset / limit) + 1} of {pageCount || 1}</Text>
+        <Button variant="outline" aria-label="Next page" disabled={!page.hasNextPage} onClick={() => setOffset(offset + limit)}>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M9 18l6-6-6-6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
+          {copy.next}
+        </Button>
+      </Flex>
+    </>
+  );
+}

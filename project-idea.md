@@ -1,367 +1,176 @@
-# BookNook — Marketplace Project Idea
+# BookNook — Community and Marketplace Project Idea
 
 ## Vision
 
-BookNook is a peer-to-peer marketplace for buying and selling used books.
-Sellers turn unwanted books into inventory, while buyers discover affordable
-copies with clear condition, price, shipping, and seller information.
+BookNook is a Romania-first book community where readers can discover personal
+bookshelves, follow people, exchange or buy used books, and keep stories in
+circular use.
 
-The service combines:
+BookNook combines social discovery with a copy-level marketplace:
 
-- searchable used-book listings;
-- ISBN-based title cataloging;
-- copy-level condition and photos;
-- buyer checkout and seller payouts;
-- tracked marketplace shipments; and
-- ratings and dispute resolution.
+- 20 member profiles;
+- 1,000 book records and physical listings;
+- 50 listings per member;
+- member bookshelves and favorite books;
+- following between readers;
+- used-book search and discovery;
+- copy-level condition, price, images, and defects;
+- cart, checkout, order, and seller flows;
+- circular-economy and 1% for the Planet messaging;
+- one planted tree for every ten books sold.
 
 ## Product Positioning
 
-> Used books, clearly described and safely delivered.
+> Good books deserve another chapter.
 
-BookNook is a commerce platform. Books remain owned by sellers until an order
-is paid and fulfilled. The product manages discovery, checkout, shipping,
-order status, and marketplace disputes.
+BookNook is both a community and a marketplace. Discovery starts with people:
+users browse members, inspect their shelves, follow readers, and open a
+listing. Buying and selling remain available but are not the only purpose of
+the product.
 
-It is not a lending or library service. It does not use loans, reservations,
-hubs, lockers, custody events, borrowing credits, or neighborhood exchange
-cycles.
+The first pilot is Romania-focused. Prototype values use RON, Romanian cities,
+Romanian names, and the Romanian localization. Shipping cost is not shown in
+search or listing discovery; it is calculated during checkout.
 
-## The Problem
+## Goals
 
-Used books are plentiful, but selling individual copies is inconvenient.
-Buyers also need confidence that a listing is accurately described and that
-payment and shipment are protected.
+- make every member's available and unavailable books visible;
+- create a recognizable personal bookshelf for every reader;
+- make following useful to discovery;
+- reduce unused-book waste;
+- support transparent listing condition and photos;
+- calculate shipping and final totals only at checkout;
+- communicate environmental impact clearly and credibly;
+- make the interface fast, warm, accessible, and responsive.
 
-For sellers:
+## Audience
 
-- listing a book may require repeated data entry;
-- it can be difficult to set a competitive price;
-- shipping labels and tracking are fragmented; and
-- buyer communication and payment are difficult to manage.
+The prototype audience is:
 
-For buyers:
+- Romanian used-book readers and collectors;
+- sellers offering a small personal inventory;
+- buyers interested in condition and seller context;
+- community participants who follow readers and exchange recommendations;
+- environmentally conscious buyers.
 
-- edition, condition, and photo quality vary;
-- shipping costs can be unclear;
-- marketplace returns are inconsistent; and
-- sellers may have little or unreliable reputation history.
+## Core User Journey
 
-## The Core Idea
+1. A visitor sees the editorial landing page and live Romanian activity map.
+2. The visitor opens Search or Community.
+3. Search shows 8 books at a time, in 4 columns on desktop.
+4. Community shows 20 members, paginated in groups of 20.
+5. A member profile shows the person's bio, 50-copy bookshelf, and Follow control.
+6. A listing shows a 4-photo carousel, bibliography, summary, condition, defects,
+   price, and seller context.
+7. The buyer adds the copy to a persistent cart.
+8. Cart shows the selected covers, quantities, remove controls, subtotal, and
+   a checkout action.
+9. Checkout calculates shipping and final totals.
+10. Seller and order flows remain available through the member dashboard.
 
-1. A seller searches or enters an ISBN.
-2. BookNook creates or connects a listing to the shared title record.
-3. The seller sets price, condition, edition details, photos, and shipping options.
-4. A buyer searches the marketplace and compares listings.
-5. The buyer places an order and pays through the platform.
-6. The seller receives the order and ships the book.
-7. The buyer confirms delivery or the system records carrier delivery.
-8. The buyer confirms receipt or requests a return.
-9. BookNook releases seller proceeds after the return window and handles disputes.
+## Product Features
 
-## MVP Audience
+### Community
 
-The initial audience is individual used-book sellers and value-conscious
-readers. The first release should serve:
+- 20 member profiles;
+- 50 listings per member;
+- favorite-book cover previews;
+- following and following-state controls;
+- member locations and ratings;
+- member profile/bookshelf route.
 
-- 100–1,000 pilot listings;
-- a single country;
-- standard and tracked domestic shipping;
-- a small set of protected payment methods; and
-- a bounded set of book conditions and edition fields.
+### Catalog and Listings
 
-## User Roles
+- 1,000 deterministic prototype books;
+- cover image, summary, ISBN, author, publisher, and year;
+- active, reserved, and sold statuses;
+- hardback, paperback, and other formats;
+- five condition levels;
+- multiple listing photos;
+- 4-image detail carousel.
 
-### Buyer
+### Discovery
 
-A buyer can:
+- title, author, and ISBN search;
+- 8-item search pages;
+- 4-column desktop grid;
+- responsive 2-column tablet and 1-column mobile grids;
+- 8-card recently-listed section;
+- 8-card related-book section on details.
 
-- create a profile and shipping address;
-- browse and search listings;
-- save favorites and lists;
-- add listings to a cart;
-- check out and pay;
-- track shipments;
-- confirm receipt or request a return;
-- report a listing or seller; and
-- leave a public or private rating after an accepted sale.
+### Cart and Orders
 
-### Seller
+- persistent browser cart;
+- cart count in every public and member header;
+- one listing per cart entry;
+- cover and subtotal in cart;
+- remove and clear controls;
+- shipping calculated at checkout;
+- order history and order detail views.
 
-A seller can:
+### Localization and Appearance
 
-- create and manage listings;
-- select condition and add photos;
-- set price and shipping options;
-- review and fulfill orders;
-- purchase or upload shipping labels;
-- enter tracking information;
-- mark items shipped;
-- respond to buyer issues; and
-- view pending, available, and paid-out balances.
+- English, Spanish, French, and Romanian;
+- locale persisted locally;
+- shared public and member header style;
+- 82px top header;
+- plain text navigation links;
+- mustard, forest, coral, cream, and white visual accents;
+- real black dark theme;
+- compact 36px Chakra outline controls with icon and text;
+- 48px text inputs and Chakra NativeSelect controls.
 
-### Administrator
+### Environmental Mission
 
-An administrator can:
-
-- review reports and escalated disputes;
-- suspend listings or accounts;
-- inspect order and payout state;
-- refund or reverse protected transactions;
-- manage categories and marketplace rules; and
-- view marketplace health metrics.
-
-## MVP User Journey
-
-### 1. Create a Listing
-
-The seller searches for a title by ISBN or enters details manually. The seller
-records:
-
-- title, authors, and edition;
-- format;
-- condition;
-- defects and seller notes;
-- photos;
-- asking price;
-- quantity of one for the MVP; and
-- shipping profile or flat shipping cost.
-
-### 2. Discover Listings
-
-A buyer searches by title, author, ISBN, format, condition, or price. Search
-results show:
-
-- listing price;
-- seller location at city/state or country level;
-- condition;
-- shipping cost or free-shipping status;
-- estimated delivery; and
-- seller rating.
-
-### 3. Purchase
-
-The buyer adds eligible listings to the cart or checks out directly. The buyer
-selects a shipping address and shipping method. BookNook validates availability
-and calculates the final total:
-
-- item subtotal;
-- shipping;
-- tax when applicable; and
-- marketplace fee or buyer protection fee if shown.
-
-### 4. Seller Fulfillment
-
-After payment capture, the listing becomes reserved or sold and is removed from
-normal purchase availability. The seller:
-
-- accepts or has an order automatically confirmed;
-- packages the book;
-- purchases or uploads a label;
-- enters tracking; and
-- marks the shipment dispatched.
-
-### 5. Delivery and Acceptance
-
-The buyer tracks the shipment and confirms receipt. If the item is materially
-not as described, the buyer opens a return/dispute case within the configured
-window.
-
-### 6. Payout and Feedback
-
-After receipt confirmation or a successful carrier-delivery period, BookNook
-creates a seller payout according to the payout schedule. The buyer and seller
-can leave ratings and platform-appropriate feedback.
+- circular-economy messaging;
+- support for 1% for the Planet;
+- one tree planted for every ten books sold;
+- live Romania purchase activity map.
 
 ## Core Rules
 
-- A listing represents one physical copy.
-- ISBN data identifies a title or edition candidate, not a physical copy.
-- Only an active seller can create listings.
-- A listing has one owner and cannot be purchased more than once.
-- Price and shipping totals are immutable in an accepted order.
-- A checkout must verify listing availability before creating an order.
-- Payment capture and order creation must commit atomically.
-- Every order state change is recorded in an append-only audit or event log.
-- Seller and buyer identity is never exposed beyond the approved public profile.
-- An item can be disputed only after an applicable order is present.
-- Shipping methods and fees are snapshots in the order.
-- A refund reverses or partially reverses the captured payment.
-
-## Listing and Order Lifecycle
-
-### Listing
-
-```text
-Draft → Active → Reserved → Sold
-                  ↓
-                Removed
-```
-
-Exception states include:
-
-- out of stock;
-- unavailable;
-- suspended;
-- under review; and
-- deleted.
-
-### Order
-
-```text
-Payment pending
-  → Paid
-  → Awaiting shipment
-  → Shipped
-  → In transit
-  → Delivered
-  → Receipt confirmed
-  → Completed
-```
-
-Exception states include:
-
-- payment failed;
-- canceled;
-- return requested;
-- return approved;
-- returned;
-- refunded;
-- partially refunded; and
-- disputed.
-
-## Condition Model
-
-The MVP should use consistent condition labels:
-
-- Like New;
-- Very Good;
-- Good;
-- Acceptable; and
-- Poor.
-
-Listing details should allow:
-
-- at least one exterior photo;
-- edition and format;
-- dust-jacket or binding information;
-- notes for markings, writing, damage, or missing materials; and
-- a clear statement when the item is ex-library or has a former owner.
-
-## Trust and Safety
-
-The MVP should include:
-
-- verified email and optional two-factor authentication;
-- transparent marketplace and payout policies;
-- seller ratings and completed-sale count;
-- listing and seller reports;
-- photo evidence for disputes;
-- maximum order or withdrawal limits where required;
-- payment-provider fraud controls;
-- no sensitive payment data in application storage;
-- privacy-preserving shipping address access; and
-- immutable audit records for refunds and administrative corrections.
+- a listing represents one physical copy;
+- a member can own no more than the prototype's 50-copy shelf;
+- sold and reserved listings cannot enter cart;
+- title metadata is separate from the physical listing;
+- shipping is hidden until checkout;
+- cart quantity is fixed at one per listing;
+- follow state is member-specific;
+- search and member-list pagination must be deterministic;
+- the maximum prototype page size is 100.
 
 ## MVP Scope
 
-### Included
+Included:
 
-- Registration and profile management
-- ISBN lookup and manual listing entry
-- Listing images
-- Marketplace search and filters
-- Favorites
-- Cart and direct checkout
-- Payment-provider integration
-- Order and shipment status
-- Carrier tracking
-- Returns and disputes
-- Seller dashboard and payout summary
-- Ratings and reports
-- Basic administration and metrics
-- Email notifications
+- community profiles and following;
+- listing search and detail pages;
+- personal bookshelves;
+- cart and checkout;
+- favorites;
+- seller listing management;
+- order history;
+- About and founder profiles;
+- localization and theme controls;
+- prototype seeded data.
 
-### Excluded
+Excluded:
 
-- Native mobile applications
-- Auctions or bidding
-- In-app real-time chat
-- International shipping in the first pilot
-- Subscription plans
-- Wholesale inventory or bulk listings
-- Digital or audiobook sales
-- Direct peer-to-peer payouts
-- Dynamic or negotiated pricing
-- On-platform advertising
-- Automatic identity verification
-- Advanced recommendation engines
+- native mobile apps;
+- auctions;
+- real-time chat;
+- digital or audiobook products;
+- lending and borrowing;
+- live carrier or payment integration;
+- international shipping pilot.
 
 ## Pilot Success Criteria
 
-After six to eight weeks, the pilot should evaluate:
-
-- at least 200 active listings;
-- at least 100 completed sales;
-- at least 85% of shipped orders with valid tracking;
-- fewer than 5% dispute or return rates;
-- fewer than 2% payment failures;
-- median time from sale to shipment;
-- median time from shipment to delivery;
-- repeat purchase and repeat seller rates; and
-- qualitative listing accuracy and trust feedback.
-
-## Main Risks
-
-### Listing Quality
-
-Sparse descriptions or poor photos reduce buyer confidence. ISBN lookup,
-required condition fields, and photo evidence should improve consistency.
-
-### Seller Fulfillment
-
-Slow or untracked shipping creates disputes. Shipping deadlines and reminders
-are required in the MVP.
-
-### Fraud and Not-As-Described Claims
-
-Payments, payout holds, return evidence, ratings, and strong audit logs reduce
-risk but do not eliminate it.
-
-### Payment and Tax Complexity
-
-Payment capture, fees, refunds, tax, and payout reconciliation should use
-provider-supported primitives and be treated as externally integrated systems.
-
-### Marketplace Supply
-
-Supply may be concentrated in popular titles. Search demand and category
-coverage should guide onboarding and promotions.
-
-### Shipping Costs
-
-Unexpected shipping cost is a major purchase deterrent. Buyers must see total
-cost before payment, and sellers need clear carrier/packaging estimates.
-
-## Open Product Questions
-
-- Which payment and payout provider should be used?
-- Should the MVP support a single shipping profile or multiple methods?
-- Which country and tax rules launch first?
-- How long is the seller ship deadline?
-- How long is the buyer acceptance window?
-- Which fee model is used: seller commission, buyer fee, or both?
-- Should buyers be required to add a credit card or be redirected to checkout?
-- How are marketplace fees and tax shown in the order?
-- What evidence is required for a not-as-described dispute?
-- What rating is visible only after the sale completes?
-
-## Working Name
-
-**BookNook** is the working product name. Final use should be checked for:
-
-- domain and social-handle availability;
-- trademark conflicts;
-- app-store name conflicts;
-- seller/buyer terminology; and
-- confusion with existing library or lending products.
+- 20 active prototype members;
+- 1,000 deterministic books/listings;
+- 8-item paginated discovery pages;
+- working add/remove cart interactions;
+- working member follow interactions;
+- 20 Romanian cities represented in activity;
+- fast responsive rendering;
+- stable English, Spanish, French, and Romanian navigation.
