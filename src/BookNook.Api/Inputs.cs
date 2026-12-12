@@ -2,6 +2,8 @@ public sealed record SearchBooksInput(
     string? Query = null,
     string? Language = null,
     string? Sort = null,
+    string? CityId = null,
+    string? LibraryId = null,
     int Limit = 20,
     int Offset = 0);
 
@@ -14,7 +16,9 @@ public sealed record AddBookCopyInput(
     int? PublicationYear,
     string Condition,
     bool LendingAvailable,
-    string? Notes);
+    string? Notes,
+    string CityId = "city-1",
+    string LibraryId = "library-1");
 
 public sealed record SetCopyAvailabilityInput(string CopyId, bool LendingAvailable);
 public sealed record RequestBookInput(string TitleId);

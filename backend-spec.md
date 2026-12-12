@@ -33,7 +33,9 @@ type Query {
   health: String!
   me: Member!
   book(id: ID!): BookTitle
-  searchBooks(input: SearchBooksInput): [BookTitle!]!
+  searchBooks(input: SearchBooksInput): BookSearchPage!
+  cities: [City!]!
+  libraries(cityId: ID): [Library!]!
   myCopies: [BookCopy!]!
   myRequests: [Reservation!]!
   myLoans: [Loan!]!
@@ -94,6 +96,8 @@ type Mutation {
 - `condition`: `New`, `Good`, `Fair`, or `Damaged`;
 - `lendingAvailable`: boolean;
 - `notes`: optional.
+- `cityId`: required city ID;
+- `libraryId`: required library ID belonging to `cityId`.
 
 Known ISBNs resolve against local seed metadata. Unknown ISBNs require manual
 title fields.
@@ -245,3 +249,37 @@ Required persisted aggregates:
 - issues;
 - notifications;
 - pilot metrics.
+- cities;
+- libraries.
+
+## 9. City and library scoping
+
+Cities and libraries are persisted separately and libraries belong to one city.
+Physical copies may belong to a library. Catalog search can be filtered by
+`cityId` or `libraryId`; filtering by both requires the library to belong to
+the selected city.
+
+## 10. Paginated search
+
+`searchBooks` returns a paginated result containing `items`, `totalCount`,
+`page`, `pageSize`, and `hasNextPage`. Pagination uses `limit` and `offset`;
+the maximum page size is 100. Search results remain deterministic and preserve
+the existing relevance, newest, and title sort options.
+
+## 11. Entity Framework implementation
+
+The local persistence implementation uses `Microsoft.EntityFrameworkCore.InMemory`
+through `BookNookDbContext`. Startup creates a named in-memory database and
+`BookNookSeed.Seed` populates all required aggregate sets deterministically.
+The seed is idempotent and runs before GraphQL requests become available.
+
+Persistence is exposed through `IRepository<TEntity>` and `IUnitOfWork`.
+`EfRepository<TEntity>` adapts EF Core `DbSet<TEntity>` operations and
+`EfUnitOfWork` owns one database transaction boundary. The application uses
+MediatR request handlers for catalog and borrowing queries/commands; GraphQL
+resolvers remain a transport adapter over the application boundary.
+
+Infrastructure implementation classes live in `BookNook.Infrastructure`.
+The PostgreSQL provider must replace the in-memory provider without changing
+entity keys, repository contracts, MediatR request types, or GraphQL operation
+shapes.

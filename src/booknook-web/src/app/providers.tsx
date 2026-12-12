@@ -4,6 +4,7 @@ import { ChakraProvider, defaultSystem } from "@chakra-ui/react";
 import { ApolloClient, HttpLink, InMemoryCache } from "@apollo/client";
 import { ApolloProvider } from "@apollo/client/react";
 import type { ReactNode } from "react";
+import { PreferencesProvider } from "@/components/preferences-context";
 
 const client = new ApolloClient({
   cache: new InMemoryCache(),
@@ -15,7 +16,9 @@ const client = new ApolloClient({
 export function Providers({ children }: { children: ReactNode }) {
   return (
     <ApolloProvider client={client}>
-      <ChakraProvider value={defaultSystem}>{children}</ChakraProvider>
+      <PreferencesProvider>
+        <ChakraProvider value={defaultSystem}>{children}</ChakraProvider>
+      </PreferencesProvider>
     </ApolloProvider>
   );
 }

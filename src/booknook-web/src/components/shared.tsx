@@ -10,7 +10,7 @@ export function PageHeader({ title, description, action }: { title: string; desc
     <Flex justify="space-between" align={{ base: "start", md: "center" }} direction={{ base: "column", md: "row" }} gap={4} mb={6}>
       <Box>
         <Heading size="xl" letterSpacing="-0.04em" fontWeight="800">{title}</Heading>
-        {description && <Text mt={2} color="#777983">{description}</Text>}
+        {description &&         <Text mt={2} color="var(--muted)">{description}</Text>}
       </Box>
       {action}
     </Flex>
@@ -19,9 +19,9 @@ export function PageHeader({ title, description, action }: { title: string; desc
 
 export function EmptyState({ title, description, href, action = "Browse books" }: { title: string; description: string; href?: string; action?: string }) {
   return (
-    <Box borderWidth="1px" borderRadius="xl" p={{ base: 6, md: 10 }} textAlign="center" bg="bg.panel">
+    <Box borderWidth="1px" borderColor="var(--line)" borderRadius="xl" p={{ base: 6, md: 10 }} textAlign="center" bg="var(--panel)" color="var(--foreground)">
       <Heading size="md">{title}</Heading>
-      <Text mt={2} mb={5} color="fg.muted">{description}</Text>
+      <Text mt={2} mb={5} color="var(--muted)">{description}</Text>
       {href && <Button asChild colorPalette="teal"><Link href={href}>{action}</Link></Button>}
     </Box>
   );
@@ -55,8 +55,8 @@ export function StatusTimeline({ events }: { events: { type: string; location: s
           <Box w="12px" h="12px" mt="5px" borderRadius="full" bg="teal.500" flexShrink={0} />
           <Box>
             <Text fontWeight="bold">{event.type}</Text>
-            <Text fontSize="sm" color="fg.muted">{event.location}</Text>
-            <Text fontSize="xs" color="fg.subtle">{new Date(event.timestamp).toLocaleString()}</Text>
+            <Text fontSize="sm" color="var(--muted)">{event.location}</Text>
+            <Text fontSize="xs" color="var(--muted)">{new Date(event.timestamp).toLocaleString()}</Text>
             {event.notes && <Text fontSize="sm" mt={1}>{event.notes}</Text>}
           </Box>
         </Flex>

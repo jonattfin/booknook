@@ -4,6 +4,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Box, Button, Container, Flex, Text } from "@chakra-ui/react";
 import { Suspense } from "react";
+import { Logo } from "@/components/logo";
+import { usePreferences } from "@/components/preferences-context";
 
 const memberLinks = [
   ["/app/discover", "Discover"],
@@ -29,40 +31,64 @@ const adminLinks = [
 
 function AppLayoutInner({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const { locale } = usePreferences();
   const isOperator = pathname.startsWith("/app/operator");
   const isAdmin = pathname.startsWith("/app/admin");
   const links = isOperator ? operatorLinks : isAdmin ? adminLinks : memberLinks;
+  const translatedLinks = locale === "es"
+    ? links.map(([href, label]) => [href, ({
+        Discover: "Explorar",
+        "My Requests": "Mis solicitudes",
+        "My Loans": "Mis prestamos",
+        "My Books": "Mis libros",
+        Profile: "Perfil",
+        "Check In": "Recepcion",
+        Routes: "Rutas",
+        "Locker Loading": "Carga de casilleros",
+        Exceptions: "Excepciones",
+        Metrics: "Metricas",
+        Members: "Miembros",
+        Lockers: "Casilleros",
+        Issues: "Incidencias",
+      } as Record<string, string>)[label] ?? label])
+    : locale === "fr"
+      ? links.map(([href, label]) => [href, ({
+          Discover: "Explorer",
+          "My Requests": "Mes demandes",
+          "My Loans": "Mes emprunts",
+          "My Books": "Mes livres",
+          Profile: "Profil",
+          "Check In": "Reception",
+          Routes: "Itineraires",
+          "Locker Loading": "Chargement",
+          Exceptions: "Exceptions",
+          Metrics: "Metriques",
+          Members: "Membres",
+          Lockers: "Casiers",
+          Issues: "Incidents",
+        } as Record<string, string>)[label] ?? label])
+      : links;
 
   return (
-    <Flex minH="100vh" direction="column" bg="white" color="#1d1f24">
-      <Box as="header" h={{ base: "auto", md: "88px" }} borderBottom="1px solid #e6e7e9" bg="white">
+    <Flex minH="100vh" direction="column" bg="var(--background)" color="var(--foreground)">
+      <Box as="header" h={{ base: "auto", md: "88px" }} borderBottom="1px solid var(--line)" bg="var(--panel)">
         <Container maxW="1450px" h="full" px={{ base: 4, md: 6 }} py={{ base: 3, md: 0 }}>
           <Flex h="full" align="center" justify="space-between" gap={5}>
-            <Link href="/app/discover">
-              <Flex align="center" gap="10px">
-                <Box w="34px" h="34px" borderRadius="50%" border="1.5px solid #1d1f24" display="flex" alignItems="center" justifyContent="center" position="relative">
-                  <Box w="16px" h="16px" borderRadius="50%" border="2px solid #b53d57" position="absolute" />
-                  <Box w="6px" h="6px" borderRadius="50%" bg="#b53d57" />
-                </Box>
-                <Text fontWeight="700" fontSize="20px" letterSpacing="-0.04em">
-                  Book<Text as="span" color="#b53d57" fontStyle="italic" fontWeight="500">Nook</Text>
-                </Text>
-              </Flex>
-            </Link>
+            <Logo href="/app/discover" compact />
             <Flex as="nav" display={{ base: "none", lg: "flex" }} align="center" gap="34px" ml="auto">
-              {links.map(([href, label]) => (
-                <Link key={href} href={href} style={{ fontSize: "14px", fontWeight: pathname === href ? "700" : "500", color: pathname === href ? "#1d1f24" : "#5f6269", textDecoration: "none" }}>
+              {translatedLinks.map(([href, label]) => (
+                <Link key={href} href={href} style={{ fontSize: "14px", fontWeight: pathname === href ? "700" : "500", color: pathname === href ? "var(--foreground)" : "var(--muted)", textDecoration: "none" }}>
                   {label}
                 </Link>
               ))}
             </Flex>
             <Flex gap="12px" align="center" ml={{ base: "auto", lg: "28px" }}>
-              <Button asChild size="sm" variant="ghost" color="#5f6269"><Link href="/app/my-requests">Requests</Link></Button>
-              <Button asChild size="sm" variant="outline" borderColor="#dedfe2" borderRadius="999px" color="#1d1f24"><Link href="/">Exit</Link></Button>
+              <Button asChild size="sm" variant="ghost" color="var(--muted)"><Link href="/app/my-requests">Requests</Link></Button>
+              <Button asChild size="sm" variant="outline" borderColor="var(--line)" borderRadius="999px" color="var(--foreground)"><Link href="/">Exit</Link></Button>
             </Flex>
           </Flex>
           <Flex display={{ base: "flex", lg: "none" }} overflowX="auto" gap="18px" mt="10px" pb="2px">
-            {links.map(([href, label]) => (
+            {translatedLinks.map(([href, label]) => (
               <Link key={href} href={href} style={{ flexShrink: 0, fontSize: "12px", fontWeight: pathname === href ? "700" : "500", color: pathname === href ? "#b53d57" : "#6f737b" }}>{label}</Link>
             ))}
           </Flex>

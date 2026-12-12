@@ -51,7 +51,8 @@ public sealed record BookCopy(
     CopyState State,
     string Location,
     bool LendingAvailable,
-    string? Notes);
+    string? Notes,
+    string? LibraryId);
 
 public sealed record Reservation(
     string Id,
@@ -115,3 +116,11 @@ public sealed record PilotMetric(
     int RepeatBorrowers);
 
 public sealed record RequestBookPayload(Reservation Reservation, BookCopy? AssignedCopy);
+public sealed record City(string Id, string Name, string Region, string Country);
+public sealed record Library(string Id, string CityId, string Name, string Address, string Status);
+public sealed record BookSearchPage(
+    IReadOnlyList<BookTitle> Items,
+    int TotalCount,
+    int Page,
+    int PageSize,
+    bool HasNextPage);

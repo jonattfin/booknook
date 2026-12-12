@@ -1,64 +1,119 @@
-using System.Collections.Concurrent;
+using System.Text.Json;
+using BookNook.Domain;
+using BookNook.Infrastructure;
 using HotChocolate;
+using Microsoft.EntityFrameworkCore;
 
 public sealed class BookNookStore
 {
+    private readonly BookNookDbContext _context;
+    private readonly IUnitOfWork _unitOfWork;
     private readonly object _sync = new();
-    private readonly ConcurrentDictionary<string, Member> _members = new();
-    private readonly ConcurrentDictionary<string, BookTitle> _titles = new();
-    private readonly ConcurrentDictionary<string, BookCopy> _copies = new();
-    private readonly ConcurrentDictionary<string, Reservation> _reservations = new();
-    private readonly ConcurrentDictionary<string, Loan> _loans = new();
-    private readonly ConcurrentDictionary<string, Locker> _lockers = new();
-    private readonly ConcurrentDictionary<string, CustodyEvent> _custodyEvents = new();
-    private readonly ConcurrentDictionary<string, Issue> _issues = new();
-    private readonly ConcurrentDictionary<string, Notification> _notifications = new();
-    private readonly List<PilotMetric> _metrics = new();
 
     public string CurrentMemberId => "member-1";
+    public BookNookDbContext Context => _context;
 
     public BookNookStore()
+        : this(BookNookDbContext.CreateInMemory(Guid.NewGuid().ToString()))
     {
-        Seed();
     }
 
-    public Member GetMe() => _members[CurrentMemberId];
-    public IReadOnlyList<Member> GetMembers() => _members.Values.ToList();
-    public IReadOnlyList<Locker> GetLockers() => _lockers.Values.ToList();
-    public IReadOnlyList<Issue> GetIssues() => _issues.Values.ToList();
-    public IReadOnlyList<Notification> GetNotifications() => _notifications.Values.ToList();
-    public IReadOnlyList<PilotMetric> GetAdminMetrics() => _metrics;
-    public IReadOnlyList<Reservation> GetMyRequests(string memberId) =>
-        _reservations.Values.Where(x => x.MemberId == memberId).ToList();
-    public IReadOnlyList<Loan> GetMyLoans(string memberId) =>
-        _loans.Values.Where(x => x.BorrowerId == memberId).ToList();
-    public IReadOnlyList<BookCopy> GetMyCopies(string memberId) =>
-        _copies.Values.Where(x => x.OwnerId == memberId).ToList();
-    public IReadOnlyList<BookCopy> GetOperatorWorkQueue() =>
-        _copies.Values.Where(x => x.State is CopyState.AwaitingOwnerDeposit or CopyState.AtHub
-            or CopyState.AssignedToRoute or CopyState.ReadyForPickup or CopyState.PickupExpired
-            or CopyState.LoanOverdue or CopyState.Disputed).ToList();
-    public IReadOnlyList<CustodyEvent> GetCustodyEvents(string copyId) =>
-        _custodyEvents.Values.Where(x => x.CopyId == copyId)
-            .OrderByDescending(x => x.Timestamp).ToList();
-
-    public BookTitle? GetBookTitle(string id) =>
-        _titles.TryGetValue(id, out var title) ? title : null;
-
-    public IReadOnlyList<BookTitle> SearchBooks(SearchBooksInput? input)
+    public BookNookStore(BookNookDbContext context)
     {
+        _context = context;
+        _unitOfWork = new EfUnitOfWork(context);
+        if (!context.Members.Any())
+            BookNookSeed.Seed(context);
+    }
+
+    public Member GetMe(CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return MapMember(_unitOfWork.Members.Query().Single(x => x.Id == CurrentMemberId));
+    }
+    public IReadOnlyList<Member> GetMembers(CancellationToken cancellationToken = default) =>
+        ThrowAndExecute(cancellationToken, () => _unitOfWork.Members.Query().Select(MapMember).ToList());
+    public IReadOnlyList<Locker> GetLockers(CancellationToken cancellationToken = default) =>
+        ThrowAndExecute(cancellationToken, () => _unitOfWork.Lockers.Query().Select(MapLocker).ToList());
+    public IReadOnlyList<Issue> GetIssues(CancellationToken cancellationToken = default) =>
+        ThrowAndExecute(cancellationToken, () => _unitOfWork.Issues.Query().Select(MapIssue).ToList());
+    public IReadOnlyList<Notification> GetNotifications(CancellationToken cancellationToken = default) =>
+        ThrowAndExecute(cancellationToken, () => _unitOfWork.Notifications.Query().Select(MapNotification).ToList());
+    public IReadOnlyList<PilotMetric> GetAdminMetrics(CancellationToken cancellationToken = default) =>
+        ThrowAndExecute(cancellationToken, () => _unitOfWork.Metrics.Query().Select(MapMetric).ToList());
+    public IReadOnlyList<City> GetCities(CancellationToken cancellationToken = default) =>
+        ThrowAndExecute(cancellationToken, () =>
+            _unitOfWork.Cities.Query().Select(x => new City(x.Id, x.Name, x.Region, x.Country)).ToList());
+    public IReadOnlyList<Library> GetLibraries(string? cityId, CancellationToken cancellationToken = default) =>
+        ThrowAndExecute(cancellationToken, () =>
+        {
+            var result = _unitOfWork.Libraries.Query().AsEnumerable();
+            if (!string.IsNullOrWhiteSpace(cityId))
+                result = result.Where(x => x.CityId == cityId);
+            return result.Select(x => new Library(x.Id, x.CityId, x.Name, x.Address, x.Status)).ToList();
+        });
+    public IReadOnlyList<Reservation> GetMyRequests(string memberId, CancellationToken cancellationToken = default) =>
+        _unitOfWork.Reservations.Query().Where(x => x.MemberId == memberId).Select(MapReservation).ToList();
+    public IReadOnlyList<Loan> GetMyLoans(string memberId, CancellationToken cancellationToken = default) =>
+        _unitOfWork.Loans.Query().Where(x => x.BorrowerId == memberId).Select(MapLoan).ToList();
+    public IReadOnlyList<BookCopy> GetMyCopies(string memberId, CancellationToken cancellationToken = default) =>
+        _unitOfWork.Copies.Query().Where(x => x.OwnerId == memberId).Select(MapCopy).ToList();
+    public IReadOnlyList<BookCopy> GetOperatorWorkQueue(CancellationToken cancellationToken = default) =>
+        ThrowAndExecute(cancellationToken, () =>
+        _unitOfWork.Copies.Query()
+            .Where(x => x.State == "AwaitingOwnerDeposit" || x.State == "AtHub" ||
+                x.State == "AssignedToRoute" || x.State == "ReadyForPickup" ||
+                x.State == "PickupExpired" || x.State == "LoanOverdue" || x.State == "Disputed")
+            .Select(MapCopy)
+            .ToList());
+    public IReadOnlyList<CustodyEvent> GetCustodyEvents(string copyId, CancellationToken cancellationToken = default) =>
+        ThrowAndExecute(cancellationToken, () =>
+        _unitOfWork.CustodyEvents.Query().Where(x => x.CopyId == copyId)
+            .OrderByDescending(x => x.Timestamp).Select(MapCustody).ToList());
+    public BookTitle? GetBookTitle(string id, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var title = _unitOfWork.Titles.Query().FirstOrDefault(x => x.Id == id);
+        return title is null ? null : MapTitle(title);
+    }
+
+    public BookSearchPage SearchBooks(SearchBooksInput? input, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
         input ??= new SearchBooksInput();
         var query = input.Query?.Trim();
         var language = input.Language;
-        var result = _titles.Values.AsEnumerable();
+        var result = _unitOfWork.Titles.Query().AsEnumerable();
 
         if (!string.IsNullOrWhiteSpace(query))
             result = result.Where(x =>
                 x.Title.Contains(query, StringComparison.OrdinalIgnoreCase) ||
                 x.Isbn.Contains(query, StringComparison.OrdinalIgnoreCase) ||
-                x.Authors.Any(a => a.Contains(query, StringComparison.OrdinalIgnoreCase)));
+                JsonSerializer.Deserialize<string[]>(x.AuthorsJson)?.Any(a =>
+                    a.Contains(query, StringComparison.OrdinalIgnoreCase)) == true);
         if (!string.IsNullOrWhiteSpace(language) && language != "All")
             result = result.Where(x => x.Language.Equals(language, StringComparison.OrdinalIgnoreCase));
+
+        if (!string.IsNullOrWhiteSpace(input.CityId))
+        {
+            var libraryIds = _unitOfWork.Libraries.Query()
+                .Where(x => x.CityId == input.CityId)
+                .Select(x => x.Id)
+                .ToHashSet();
+            var titleIds = _unitOfWork.Copies.Query()
+                .Where(x => x.LibraryId != null && libraryIds.Contains(x.LibraryId))
+                .Select(x => x.TitleId)
+                .ToHashSet();
+            result = result.Where(x => titleIds.Contains(x.Id));
+        }
+        if (!string.IsNullOrWhiteSpace(input.LibraryId))
+        {
+            var titleIds = _unitOfWork.Copies.Query()
+                .Where(x => x.LibraryId == input.LibraryId)
+                .Select(x => x.TitleId)
+                .ToHashSet();
+            result = result.Where(x => titleIds.Contains(x.Id));
+        }
 
         result = input.Sort?.ToLowerInvariant() switch
         {
@@ -67,366 +122,424 @@ public sealed class BookNookStore
             _ => result.OrderByDescending(x => x.AvailableCopies).ThenBy(x => x.Title)
         };
 
-        return result.Skip(Math.Max(0, input.Offset)).Take(Math.Clamp(input.Limit, 1, 100)).ToList();
+        var ordered = result.ToList();
+        var limit = Math.Clamp(input.Limit, 1, 100);
+        var offset = Math.Max(0, input.Offset);
+        var items = ordered.Skip(offset).Take(limit).Select(MapTitle).ToList();
+        var page = offset / limit + 1;
+        return new BookSearchPage(
+            items,
+            ordered.Count,
+            page,
+            limit,
+            offset + items.Count < ordered.Count);
     }
 
-    public BookCopy AddBookCopy(AddBookCopyInput input)
+    public BookCopy AddBookCopy(AddBookCopyInput input, CancellationToken cancellationToken = default)
     {
         lock (_sync)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var isbn = input.Isbn.Trim();
             if (string.IsNullOrWhiteSpace(isbn))
                 throw new GraphQLException("ISBN is required.");
+            if (string.IsNullOrWhiteSpace(input.CityId))
+                throw new GraphQLException("City is required.");
+            var library = _unitOfWork.Libraries.Query()
+                .FirstOrDefault(x => x.Id == input.LibraryId);
+            if (library is null)
+                throw new GraphQLException("Library not found.");
+            if (library.CityId != input.CityId)
+                throw new GraphQLException("Library must belong to the selected city.");
 
-            var known = _titles.Values.FirstOrDefault(x => x.Isbn == isbn);
-            BookTitle title;
-            if (known is not null)
-            {
-                title = known;
-            }
-            else
+            var title = _unitOfWork.Titles.Query().FirstOrDefault(x => x.Isbn == isbn);
+            if (title is null)
             {
                 if (string.IsNullOrWhiteSpace(input.Title))
                     throw new GraphQLException("Title is required for an unknown ISBN.");
-                title = new BookTitle(
-                    $"title-{NextId(_titles.Keys)}",
-                    isbn,
-                    input.Title!,
-                    input.Authors?.ToList() ?? new List<string>(),
-                    input.Publisher ?? "Unknown",
-                    input.Language ?? "English",
-                    input.PublicationYear ?? DateTime.UtcNow.Year,
-                    "#31566f",
-                    0,
-                    0);
-                _titles[title.Id] = title;
+                title = new BookTitleEntity
+                {
+                    Id = $"title-{NextId(_unitOfWork.Titles.Query().Select(x => x.Id))}",
+                    Isbn = isbn,
+                    Title = input.Title!,
+                    AuthorsJson = JsonSerializer.Serialize(input.Authors?.ToList() ?? new List<string>()),
+                    Publisher = input.Publisher ?? "Unknown",
+                    Language = input.Language ?? "English",
+                    PublicationYear = input.PublicationYear ?? DateTime.UtcNow.Year,
+                    CoverColor = "#31566f"
+                };
+                _unitOfWork.Titles.AddAsync(title).GetAwaiter().GetResult();
             }
 
-            var copy = new BookCopy(
-                $"copy-{NextId(_copies.Keys)}",
-                $"BN-WOOD-{Random.Shared.Next(1000, 9999)}",
-                title.Id,
-                CurrentMemberId,
-                input.Condition,
-                CopyState.Draft,
-                "Owner",
-                input.LendingAvailable,
-                input.Notes);
-            _copies[copy.Id] = copy;
+            var copy = new BookCopyEntity
+            {
+                Id = $"copy-{NextId(_unitOfWork.Copies.Query().Select(x => x.Id))}",
+                Code = $"BN-WOOD-{Random.Shared.Next(1000, 9999)}",
+                TitleId = title.Id,
+                OwnerId = CurrentMemberId,
+                Condition = input.Condition,
+                State = "Draft",
+                Location = "Owner",
+                LendingAvailable = input.LendingAvailable,
+                Notes = input.Notes,
+                LibraryId = input.LibraryId
+            };
+            _unitOfWork.Copies.AddAsync(copy).GetAwaiter().GetResult();
             AddCustodyEvent(copy, "Copy added", "Owner", "Owner", "Cataloged copy");
-            return copy;
+            _unitOfWork.CommitAsync(cancellationToken).GetAwaiter().GetResult();
+            return MapCopy(copy);
         }
     }
 
-    public BookCopy SetCopyAvailability(SetCopyAvailabilityInput input)
+    public BookCopy SetCopyAvailability(SetCopyAvailabilityInput input, CancellationToken cancellationToken = default)
     {
         lock (_sync)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var copy = GetCopyOwnedByCurrentMember(input.CopyId);
-            if (_loans.Values.Any(x => x.CopyId == copy.Id && x.Status == "Active"))
+            if (_unitOfWork.Loans.Query().Any(x => x.CopyId == copy.Id && x.Status == "Active"))
                 throw new GraphQLException("Copy availability cannot change while it is on loan.");
-            var updated = copy with { LendingAvailable = input.LendingAvailable };
-            _copies[copy.Id] = updated;
-            AddCustodyEvent(updated, "Lending availability changed", "Owner", updated.Location,
+            copy.LendingAvailable = input.LendingAvailable;
+            _unitOfWork.Copies.Update(copy);
+            AddCustodyEvent(copy, "Lending availability changed", "Owner", copy.Location,
                 input.LendingAvailable ? "Lending resumed" : "Lending paused");
-            return updated;
+            _unitOfWork.CommitAsync(cancellationToken).GetAwaiter().GetResult();
+            return MapCopy(copy);
         }
     }
 
-    public RequestBookPayload RequestBook(RequestBookInput input)
+    public RequestBookPayload RequestBook(RequestBookInput input, CancellationToken cancellationToken = default)
     {
         lock (_sync)
         {
-            if (_loans.Values.Any(x => x.BorrowerId == CurrentMemberId &&
+            cancellationToken.ThrowIfCancellationRequested();
+            if (_unitOfWork.Loans.Query().Any(x => x.BorrowerId == CurrentMemberId &&
                 x.Status == "Active" && DateOnly.Parse(x.DueDate) < DateOnly.FromDateTime(DateTime.UtcNow)))
                 throw new GraphQLException("Resolve your overdue loan before borrowing.");
-            if (_reservations.Values.Any(x => x.MemberId == CurrentMemberId &&
-                x.TitleId == input.TitleId && x.Status is "Active" or "Ready for pickup"))
+            if (_unitOfWork.Reservations.Query().Any(x => x.MemberId == CurrentMemberId &&
+                x.TitleId == input.TitleId && (x.Status == "Active" || x.Status == "Ready for pickup")))
                 throw new GraphQLException("You are already in this queue.");
-            if (!_titles.ContainsKey(input.TitleId))
+            if (!_unitOfWork.Titles.Query().Any(x => x.Id == input.TitleId))
                 throw new GraphQLException("Book title not found.");
 
-            var copy = _copies.Values.FirstOrDefault(x =>
-                x.TitleId == input.TitleId &&
-                x.LendingAvailable &&
-                x.State == CopyState.Available &&
-                !_reservations.Values.Any(r => r.CopyId == x.Id && r.Status is "Active" or "Ready for pickup"));
+            var copy = _unitOfWork.Copies.Query().FirstOrDefault(x =>
+                x.TitleId == input.TitleId && x.LendingAvailable && x.State == "Available" &&
+                !_unitOfWork.Reservations.Query().Any(r => r.CopyId == x.Id &&
+                    (r.Status == "Active" || r.Status == "Ready for pickup")));
 
             if (copy is not null)
             {
-                var reservation = new Reservation(
-                    $"reservation-{NextId(_reservations.Keys)}",
-                    CurrentMemberId,
-                    input.TitleId,
-                    copy.Id,
-                    "Ready for pickup",
-                    null,
-                    DateTime.UtcNow.AddHours(48).ToString("O"));
-                _reservations[reservation.Id] = reservation;
-                _copies[copy.Id] = copy with { State = CopyState.AwaitingOwnerDeposit };
-                AddCustodyEvent(_copies[copy.Id], "Reservation assigned", "System", copy.Location,
-                    "Owner deposit requested");
-                return new RequestBookPayload(reservation, _copies[copy.Id]);
+                var reservation = new ReservationEntity
+                {
+                    Id = $"reservation-{NextId(_unitOfWork.Reservations.Query().Select(x => x.Id))}",
+                    MemberId = CurrentMemberId,
+                    TitleId = input.TitleId,
+                    CopyId = copy.Id,
+                    Status = "Ready for pickup",
+                    Deadline = DateTime.UtcNow.AddHours(48).ToString("O")
+                };
+                _unitOfWork.Reservations.AddAsync(reservation).GetAwaiter().GetResult();
+                copy.State = "AwaitingOwnerDeposit";
+                _unitOfWork.Copies.Update(copy);
+                AddCustodyEvent(copy, "Reservation assigned", "System", copy.Location, "Owner deposit requested");
+                _unitOfWork.CommitAsync(cancellationToken).GetAwaiter().GetResult();
+                return new RequestBookPayload(MapReservation(reservation), MapCopy(copy));
             }
 
-            var position = _reservations.Values.Count(x => x.TitleId == input.TitleId &&
-                x.Status == "Active") + 1;
-            var queued = new Reservation(
-                $"reservation-{NextId(_reservations.Keys)}",
-                CurrentMemberId,
-                input.TitleId,
-                null,
-                "Active",
-                position,
-                null);
-            _reservations[queued.Id] = queued;
-            return new RequestBookPayload(queued, null);
+            var position = _unitOfWork.Reservations.Query().Count(x => x.TitleId == input.TitleId && x.Status == "Active") + 1;
+            var queued = new ReservationEntity
+            {
+                Id = $"reservation-{NextId(_unitOfWork.Reservations.Query().Select(x => x.Id))}",
+                MemberId = CurrentMemberId,
+                TitleId = input.TitleId,
+                Status = "Active",
+                QueuePosition = position
+            };
+            _unitOfWork.Reservations.AddAsync(queued).GetAwaiter().GetResult();
+            _unitOfWork.CommitAsync(cancellationToken).GetAwaiter().GetResult();
+            return new RequestBookPayload(MapReservation(queued), null);
         }
     }
 
-    public Reservation CancelReservation(CancelReservationInput input)
+    public Reservation CancelReservation(CancelReservationInput input, CancellationToken cancellationToken = default)
     {
         lock (_sync)
         {
-            if (!_reservations.TryGetValue(input.ReservationId, out var reservation))
-                throw new GraphQLException("Reservation not found.");
+            cancellationToken.ThrowIfCancellationRequested();
+            var reservation = _unitOfWork.Reservations.Query().FirstOrDefault(x => x.Id == input.ReservationId)
+                ?? throw new GraphQLException("Reservation not found.");
             if (reservation.MemberId != CurrentMemberId)
                 throw new GraphQLException("Only the reserving member can cancel this reservation.");
             if (reservation.Status is "Completed" or "Canceled")
                 throw new GraphQLException("Reservation cannot be canceled.");
-            var updated = reservation with { Status = "Canceled", CopyId = null, QueuePosition = null };
-            _reservations[reservation.Id] = updated;
-            return updated;
+            reservation.Status = "Canceled";
+            reservation.CopyId = null;
+            reservation.QueuePosition = null;
+            _unitOfWork.Reservations.Update(reservation);
+            _unitOfWork.CommitAsync(cancellationToken).GetAwaiter().GetResult();
+            return MapReservation(reservation);
         }
     }
 
-    public BookCopy ConfirmDeposit(ConfirmDepositInput input)
+    public BookCopy ConfirmDeposit(ConfirmDepositInput input, CancellationToken cancellationToken = default)
     {
         lock (_sync)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var copy = GetCopyOwnedByCurrentMember(input.CopyId);
-            if (copy.State != CopyState.AwaitingOwnerDeposit)
+            if (copy.State != "AwaitingOwnerDeposit")
                 throw new GraphQLException("Copy is not awaiting owner deposit.");
-            var updated = copy with { State = CopyState.AtHub, Location = "Oakwood Exchange Hub" };
-            _copies[copy.Id] = updated;
-            AddCustodyEvent(updated, "Owner deposit confirmed", "Owner", updated.Location, input.Notes);
-            return updated;
+            copy.State = "AtHub";
+            copy.Location = "Oakwood Exchange Hub";
+            _unitOfWork.Copies.Update(copy);
+            AddCustodyEvent(copy, "Owner deposit confirmed", "Owner", copy.Location, input.Notes);
+            _unitOfWork.CommitAsync(cancellationToken).GetAwaiter().GetResult();
+            return MapCopy(copy);
         }
     }
 
-    public BookCopy CheckInAtHub(CheckInAtHubInput input)
+    public BookCopy CheckInAtHub(CheckInAtHubInput input, CancellationToken cancellationToken = default)
     {
         lock (_sync)
         {
-            var copy = _copies.Values.FirstOrDefault(x =>
-                x.Code.Equals(input.CopyCode, StringComparison.OrdinalIgnoreCase));
-            if (copy is null)
-                throw new GraphQLException("Copy code not found.");
+            cancellationToken.ThrowIfCancellationRequested();
+            var copy = _unitOfWork.Copies.Query().FirstOrDefault(x => x.Code.Equals(input.CopyCode, StringComparison.OrdinalIgnoreCase))
+                ?? throw new GraphQLException("Copy code not found.");
             var destination = input.DestinationLockerId is not null &&
-                _lockers.TryGetValue(input.DestinationLockerId, out var locker)
-                    ? locker.Name
+                _unitOfWork.Lockers.Query().Any(x => x.Id == input.DestinationLockerId)
+                    ? _unitOfWork.Lockers.Query().Single(x => x.Id == input.DestinationLockerId).Name
                     : "Oakwood Exchange Hub";
-            var state = input.DestinationLockerId is null ? CopyState.AtHub : CopyState.AssignedToRoute;
-            var updated = copy with { State = state, Location = destination, Condition = input.Condition };
-            _copies[copy.Id] = updated;
-            AddCustodyEvent(updated, "Checked in at hub", "Hub operator", destination, input.Notes);
-            return updated;
+            copy.State = input.DestinationLockerId is null ? "AtHub" : "AssignedToRoute";
+            copy.Location = destination;
+            copy.Condition = input.Condition;
+            _unitOfWork.Copies.Update(copy);
+            AddCustodyEvent(copy, "Checked in at hub", "Hub operator", destination, input.Notes);
+            _unitOfWork.CommitAsync(cancellationToken).GetAwaiter().GetResult();
+            return MapCopy(copy);
         }
     }
 
-    public Loan ConfirmPickup(ConfirmPickupInput input)
+    public Loan ConfirmPickup(ConfirmPickupInput input, CancellationToken cancellationToken = default)
     {
         lock (_sync)
         {
-            if (!_reservations.TryGetValue(input.ReservationId, out var reservation))
-                throw new GraphQLException("Reservation not found.");
+            cancellationToken.ThrowIfCancellationRequested();
+            var reservation = _unitOfWork.Reservations.Query().FirstOrDefault(x => x.Id == input.ReservationId)
+                ?? throw new GraphQLException("Reservation not found.");
             if (reservation.MemberId != CurrentMemberId)
                 throw new GraphQLException("Only the reserving member can confirm pickup.");
             if (reservation.Status != "Ready for pickup" || reservation.CopyId is null)
                 throw new GraphQLException("Reservation is not ready for pickup.");
-            var copy = _copies[reservation.CopyId];
+            var copy = _unitOfWork.Copies.Query().Single(x => x.Id == reservation.CopyId);
             var start = DateOnly.FromDateTime(DateTime.UtcNow);
-            var loan = new Loan(
-                $"loan-{NextId(_loans.Keys)}",
-                copy.Id,
-                CurrentMemberId,
-                start.ToString("yyyy-MM-dd"),
-                start.AddDays(21).ToString("yyyy-MM-dd"),
-                0,
-                "Active");
-            _loans[loan.Id] = loan;
-            _reservations[reservation.Id] = reservation with { Status = "Completed" };
-            var updated = copy with { State = CopyState.WithBorrower, Location = "With member" };
-            _copies[copy.Id] = updated;
-            AddCustodyEvent(updated, "Pickup confirmed", "Borrower", "With member", "Pickup code accepted");
-            return loan;
+            var loan = new LoanEntity
+            {
+                Id = $"loan-{NextId(_unitOfWork.Loans.Query().Select(x => x.Id))}",
+                CopyId = copy.Id,
+                BorrowerId = CurrentMemberId,
+                StartDate = start.ToString("yyyy-MM-dd"),
+                DueDate = start.AddDays(21).ToString("yyyy-MM-dd"),
+                RenewalCount = 0,
+                Status = "Active"
+            };
+            _unitOfWork.Loans.AddAsync(loan).GetAwaiter().GetResult();
+            reservation.Status = "Completed";
+            _unitOfWork.Reservations.Update(reservation);
+            copy.State = "WithBorrower";
+            copy.Location = "With member";
+            _unitOfWork.Copies.Update(copy);
+            AddCustodyEvent(copy, "Pickup confirmed", "Borrower", "With member", "Pickup code accepted");
+            _unitOfWork.CommitAsync(cancellationToken).GetAwaiter().GetResult();
+            return MapLoan(loan);
         }
     }
 
-    public BookCopy ConfirmReturn(ConfirmReturnInput input)
+    public BookCopy ConfirmReturn(ConfirmReturnInput input, CancellationToken cancellationToken = default)
     {
         lock (_sync)
         {
-            if (!_loans.TryGetValue(input.LoanId, out var loan))
-                throw new GraphQLException("Loan not found.");
+            cancellationToken.ThrowIfCancellationRequested();
+            var loan = _unitOfWork.Loans.Query().FirstOrDefault(x => x.Id == input.LoanId)
+                ?? throw new GraphQLException("Loan not found.");
             if (loan.BorrowerId != CurrentMemberId)
                 throw new GraphQLException("Only the borrower can confirm return.");
-            var copy = _copies[loan.CopyId];
-            var updated = copy with
-            {
-                State = CopyState.ReturnedToHub,
-                Location = "Oakwood Exchange Hub",
-                Condition = input.Condition
-            };
-            _copies[copy.Id] = updated;
-            _loans[loan.Id] = loan with { Status = "Returned" };
-            AddCustodyEvent(updated, "Return confirmed", "Borrower", "Oakwood Exchange Hub", input.Notes);
-            return updated;
+            var copy = _unitOfWork.Copies.Query().Single(x => x.Id == loan.CopyId);
+            copy.State = "ReturnedToHub";
+            copy.Location = "Oakwood Exchange Hub";
+            copy.Condition = input.Condition;
+            loan.Status = "Returned";
+            _unitOfWork.Copies.Update(copy);
+            _unitOfWork.Loans.Update(loan);
+            AddCustodyEvent(copy, "Return confirmed", "Borrower", "Oakwood Exchange Hub", input.Notes);
+            _unitOfWork.CommitAsync(cancellationToken).GetAwaiter().GetResult();
+            return MapCopy(copy);
         }
     }
 
-    public Loan RequestRenewal(RequestRenewalInput input)
+    public Loan RequestRenewal(RequestRenewalInput input, CancellationToken cancellationToken = default)
     {
         lock (_sync)
         {
-            if (!_loans.TryGetValue(input.LoanId, out var loan))
-                throw new GraphQLException("Loan not found.");
+            cancellationToken.ThrowIfCancellationRequested();
+            var loan = _unitOfWork.Loans.Query().FirstOrDefault(x => x.Id == input.LoanId)
+                ?? throw new GraphQLException("Loan not found.");
             if (loan.BorrowerId != CurrentMemberId)
                 throw new GraphQLException("Only the borrower can renew this loan.");
             if (loan.Status != "Active")
                 throw new GraphQLException("Only active loans can be renewed.");
             if (loan.RenewalCount >= 1)
                 throw new GraphQLException("This loan has reached the renewal limit.");
-            var titleId = _copies[loan.CopyId].TitleId;
-            if (_reservations.Values.Any(x => x.TitleId == titleId && x.Status is "Active" or "Ready for pickup"))
+            var titleId = _unitOfWork.Copies.Query().Single(x => x.Id == loan.CopyId).TitleId;
+            if (_unitOfWork.Reservations.Query().Any(x => x.TitleId == titleId &&
+                (x.Status == "Active" || x.Status == "Ready for pickup")))
                 throw new GraphQLException("The title has active reservations and cannot be renewed.");
-            var renewed = loan with
-            {
-                DueDate = DateOnly.Parse(loan.DueDate).AddDays(14).ToString("yyyy-MM-dd"),
-                RenewalCount = loan.RenewalCount + 1
-            };
-            _loans[loan.Id] = renewed;
-            return renewed;
+            loan.DueDate = DateOnly.Parse(loan.DueDate).AddDays(14).ToString("yyyy-MM-dd");
+            loan.RenewalCount++;
+            _unitOfWork.Loans.Update(loan);
+            _unitOfWork.CommitAsync(cancellationToken).GetAwaiter().GetResult();
+            return MapLoan(loan);
         }
     }
 
-    public Issue ReportIssue(ReportIssueInput input)
+    public Issue ReportIssue(ReportIssueInput input, CancellationToken cancellationToken = default)
     {
         lock (_sync)
         {
-            if (!_copies.ContainsKey(input.CopyId))
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!_unitOfWork.Copies.Query().Any(x => x.Id == input.CopyId))
                 throw new GraphQLException("Copy not found.");
-            var issue = new Issue(
-                $"issue-{NextId(_issues.Keys)}",
-                input.CopyId,
-                input.Category,
-                "Open",
-                input.Severity,
-                input.Description,
-                DateTime.UtcNow.ToString("yyyy-MM-dd"));
-            _issues[issue.Id] = issue;
-            return issue;
-        }
-    }
-
-    public Member UpdateProfile(UpdateProfileInput input)
-    {
-        lock (_sync)
-        {
-            var member = _members[CurrentMemberId];
-            var updated = member with
+            var issue = new IssueEntity
             {
-                DisplayName = input.DisplayName,
-                Email = input.Email,
-                PreferredLockerId = input.PreferredLockerId
+                Id = $"issue-{NextId(_unitOfWork.Issues.Query().Select(x => x.Id))}",
+                CopyId = input.CopyId,
+                Category = input.Category,
+                Status = "Open",
+                Severity = input.Severity,
+                Description = input.Description,
+                CreatedAt = DateTime.UtcNow.ToString("yyyy-MM-dd")
             };
-            _members[member.Id] = updated;
-            return updated;
+            _unitOfWork.Issues.AddAsync(issue).GetAwaiter().GetResult();
+            _unitOfWork.CommitAsync(cancellationToken).GetAwaiter().GetResult();
+            return MapIssue(issue);
         }
     }
 
-    public Member UpdateMemberStatus(UpdateMemberStatusInput input)
+    public Member UpdateProfile(UpdateProfileInput input, CancellationToken cancellationToken = default)
     {
         lock (_sync)
         {
-            if (!_members.TryGetValue(input.MemberId, out var member))
-                throw new GraphQLException("Member not found.");
-            var updated = member with { Status = input.Status };
-            _members[member.Id] = updated;
-            return updated;
+            cancellationToken.ThrowIfCancellationRequested();
+            var member = _unitOfWork.Members.Query().Single(x => x.Id == CurrentMemberId);
+            member.DisplayName = input.DisplayName;
+            member.Email = input.Email;
+            member.PreferredLockerId = input.PreferredLockerId;
+            _unitOfWork.Members.Update(member);
+            _unitOfWork.CommitAsync(cancellationToken).GetAwaiter().GetResult();
+            return MapMember(member);
         }
     }
 
-    public Locker AddOrUpdateLocker(AddOrUpdateLockerInput input)
+    public Member UpdateMemberStatus(UpdateMemberStatusInput input, CancellationToken cancellationToken = default)
     {
         lock (_sync)
         {
-            var id = input.Id ?? $"locker-{NextId(_lockers.Keys)}";
-            var existing = _lockers.TryGetValue(id, out var locker) ? locker : null;
-            var updated = new Locker(id, input.Name, input.Address, input.Capacity,
-                existing?.Occupancy ?? 0, input.Status);
-            _lockers[id] = updated;
-            return updated;
+            cancellationToken.ThrowIfCancellationRequested();
+            var member = _unitOfWork.Members.Query().FirstOrDefault(x => x.Id == input.MemberId)
+                ?? throw new GraphQLException("Member not found.");
+            member.Status = input.Status;
+            _unitOfWork.Members.Update(member);
+            _unitOfWork.CommitAsync(cancellationToken).GetAwaiter().GetResult();
+            return MapMember(member);
         }
     }
 
-    public Locker SetLockerStatus(SetLockerStatusInput input)
+    public Locker AddOrUpdateLocker(AddOrUpdateLockerInput input, CancellationToken cancellationToken = default)
     {
         lock (_sync)
         {
-            if (!_lockers.TryGetValue(input.LockerId, out var locker))
-                throw new GraphQLException("Locker not found.");
-            var updated = locker with { Status = input.Status };
-            _lockers[locker.Id] = updated;
-            return updated;
+            cancellationToken.ThrowIfCancellationRequested();
+            var id = input.Id ?? $"locker-{NextId(_unitOfWork.Lockers.Query().Select(x => x.Id))}";
+            var locker = _unitOfWork.Lockers.Query().FirstOrDefault(x => x.Id == id);
+            if (locker is null)
+            {
+                locker = new LockerEntity { Id = id };
+                _unitOfWork.Lockers.AddAsync(locker).GetAwaiter().GetResult();
+            }
+            locker.Name = input.Name;
+            locker.Address = input.Address;
+            locker.Capacity = input.Capacity;
+            locker.Status = input.Status;
+            _unitOfWork.Lockers.Update(locker);
+            _unitOfWork.CommitAsync(cancellationToken).GetAwaiter().GetResult();
+            return MapLocker(locker);
         }
     }
 
-    public Issue UpdateIssue(UpdateIssueInput input)
+    public Locker SetLockerStatus(SetLockerStatusInput input, CancellationToken cancellationToken = default)
     {
         lock (_sync)
         {
-            if (!_issues.TryGetValue(input.IssueId, out var issue))
-                throw new GraphQLException("Issue not found.");
-            var updated = issue with { Status = input.Status };
-            _issues[issue.Id] = updated;
-            return updated;
+            cancellationToken.ThrowIfCancellationRequested();
+            var locker = _unitOfWork.Lockers.Query().FirstOrDefault(x => x.Id == input.LockerId)
+                ?? throw new GraphQLException("Locker not found.");
+            locker.Status = input.Status;
+            _unitOfWork.Lockers.Update(locker);
+            _unitOfWork.CommitAsync(cancellationToken).GetAwaiter().GetResult();
+            return MapLocker(locker);
         }
     }
 
-    public BookCopy ApplyCustodyTransition(ApplyCustodyTransitionInput input)
+    public Issue UpdateIssue(UpdateIssueInput input, CancellationToken cancellationToken = default)
     {
         lock (_sync)
         {
-            if (!_copies.TryGetValue(input.CopyId, out var copy))
-                throw new GraphQLException("Copy not found.");
-            var updated = copy with { State = input.State };
-            _copies[copy.Id] = updated;
-            AddCustodyEvent(updated, input.State.ToString(), "Hub operator", updated.Location, input.Notes);
-            return updated;
+            cancellationToken.ThrowIfCancellationRequested();
+            var issue = _unitOfWork.Issues.Query().FirstOrDefault(x => x.Id == input.IssueId)
+                ?? throw new GraphQLException("Issue not found.");
+            issue.Status = input.Status;
+            _unitOfWork.Issues.Update(issue);
+            _unitOfWork.CommitAsync(cancellationToken).GetAwaiter().GetResult();
+            return MapIssue(issue);
         }
     }
 
-    private BookCopy GetCopyOwnedByCurrentMember(string copyId)
+    public BookCopy ApplyCustodyTransition(ApplyCustodyTransitionInput input, CancellationToken cancellationToken = default)
     {
-        if (!_copies.TryGetValue(copyId, out var copy))
-            throw new GraphQLException("Copy not found.");
+        lock (_sync)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var copy = _unitOfWork.Copies.Query().FirstOrDefault(x => x.Id == input.CopyId)
+                ?? throw new GraphQLException("Copy not found.");
+            copy.State = input.State.ToString();
+            _unitOfWork.Copies.Update(copy);
+            AddCustodyEvent(copy, input.State.ToString(), "Hub operator", copy.Location, input.Notes);
+            _unitOfWork.CommitAsync(cancellationToken).GetAwaiter().GetResult();
+            return MapCopy(copy);
+        }
+    }
+
+    private BookCopyEntity GetCopyOwnedByCurrentMember(string copyId)
+    {
+        var copy = _unitOfWork.Copies.Query().FirstOrDefault(x => x.Id == copyId)
+            ?? throw new GraphQLException("Copy not found.");
         if (copy.OwnerId != CurrentMemberId)
             throw new GraphQLException("Only the owner can change this copy.");
         return copy;
     }
 
-    private void AddCustodyEvent(BookCopy copy, string type, string actor, string location, string? notes)
+    private void AddCustodyEvent(BookCopyEntity copy, string type, string actor, string location, string? notes)
     {
-        var eventId = $"event-{NextId(_custodyEvents.Keys)}";
-        _custodyEvents[eventId] = new CustodyEvent(
-            eventId,
-            copy.Id,
-            type,
-            actor,
-            location,
-            DateTime.UtcNow.ToString("O"),
-            notes);
+        var entity = new CustodyEventEntity
+        {
+            Id = $"event-{NextId(_unitOfWork.CustodyEvents.Query().Select(x => x.Id))}",
+            CopyId = copy.Id,
+            Type = type,
+            Actor = actor,
+            Location = location,
+            Timestamp = DateTime.UtcNow.ToString("O"),
+            Notes = notes
+        };
+        _unitOfWork.CustodyEvents.AddAsync(entity).GetAwaiter().GetResult();
     }
 
     private static int NextId(IEnumerable<string> keys) =>
@@ -434,95 +547,31 @@ public sealed class BookNookStore
             .Select(x => int.TryParse(x, out var value) ? value : 0)
             .DefaultIfEmpty(0).Max() + 1;
 
-    private void Seed()
+    private static TResult ThrowAndExecute<TResult>(CancellationToken cancellationToken, Func<TResult> operation)
     {
-        _members["member-1"] = new Member("member-1", "Jamie Rivera", "jamie@example.com", "member",
-            "Active", "locker-1", 3, 2, 5);
-        _members["member-2"] = new Member("member-2", "Morgan Chen", "morgan@example.com", "operator",
-            "Active", "locker-2", 5, 1, 8);
-        _members["member-3"] = new Member("member-3", "Sam Patel", "sam@example.com", "member",
-            "Active", "locker-3", 1, 3, 2);
-        _members["member-4"] = new Member("member-4", "Taylor Brooks", "taylor@example.com", "administrator",
-            "Active", "locker-1", 4, 0, 6);
-        _members["member-5"] = new Member("member-5", "Alex Morgan", "alex@example.com", "member",
-            "Pending", "locker-2", 0, 0, 0);
-
-        var seedTitles = new[]
-        {
-            ("title-1","9780307887436","The Martian","Andy Weir","Crown","English",2014,"#b95b3d"),
-            ("title-2","9780062316110","The Alchemist","Paulo Coelho","HarperOne","English",2014,"#d3a64a"),
-            ("title-3","9780593135204","The Midnight Library","Matt Haig","Viking","English",2020,"#31566f"),
-            ("title-4","9780385547345","Lessons in Chemistry","Bonnie Garmus","Doubleday","English",2022,"#648f86"),
-            ("title-5","9780735211292","Atomic Habits","James Clear","Avery","English",2018,"#f0a23a"),
-            ("title-6","9780525555377","Tomorrow, and Tomorrow, and Tomorrow","Gabrielle Zevin","Knopf","English",2022,"#7c8bb5"),
-            ("title-7","9780061120084","To Kill a Mockingbird","Harper Lee","Harper Perennial","English",2006,"#8f9d78"),
-            ("title-8","9781451673319","Fahrenheit 451","Ray Bradbury","Simon & Schuster","English",2011,"#b64a3a"),
-            ("title-9","9780143127550","The Goldfinch","Donna Tartt","Back Bay","English",2014,"#be9f3e"),
-            ("title-10","9780385490818","Handmaid's Tale","Margaret Atwood","Anchor","English",1998,"#8e3d46"),
-            ("title-11","9788420412146","Cien anos de soledad","Gabriel Garcia Marquez","Debolsillo","Spanish",2007,"#596f91"),
-            ("title-12","9782253088468","Le Petit Prince","Antoine de Saint-Exupery","Gallimard","French",1999,"#79a2b8")
-        };
-        foreach (var item in seedTitles)
-            _titles[item.Item1] = new BookTitle(item.Item1, item.Item2, item.Item3,
-                new[] { item.Item4 }, item.Item5, item.Item6, item.Item7, item.Item8,
-                item.Item1 switch { "title-1" or "title-4" or "title-5" or "title-11" or "title-12" => 1, _ => 0 },
-                item.Item1 switch { "title-2" => 3, "title-6" => 4, "title-3" or "title-8" or "title-9" => 1, _ => 0 });
-
-        var seedCopies = new[]
-        {
-            ("copy-1","BN-WOOD-0042","title-1","member-2","Good",CopyState.Available,"Oak Street Locker",true),
-            ("copy-2","BN-WOOD-0043","title-1","member-1","Good",CopyState.WithBorrower,"With Morgan Chen",true),
-            ("copy-3","BN-WOOD-0051","title-2","member-1","Fair",CopyState.AwaitingOwnerDeposit,"Owner",true),
-            ("copy-4","BN-WOOD-0060","title-3","member-3","Good",CopyState.AtHub,"Oakwood Exchange Hub",true),
-            ("copy-5","BN-WOOD-0061","title-3","member-2","Good",CopyState.AssignedToRoute,"Oakwood Exchange Hub",true),
-            ("copy-6","BN-WOOD-0074","title-4","member-1","New",CopyState.ReadyForPickup,"Library Locker",true),
-            ("copy-7","BN-WOOD-0088","title-5","member-1","Good",CopyState.LoanOverdue,"Oakwood Exchange Hub",true),
-            ("copy-8","BN-WOOD-0091","title-6","member-1","Damaged",CopyState.Disputed,"Oakwood Exchange Hub",false),
-            ("copy-9","BN-WOOD-0100","title-7","member-2","Good",CopyState.ReturnedToHub,"Oakwood Exchange Hub",true),
-            ("copy-10","BN-WOOD-0103","title-8","member-3","Good",CopyState.ReturningToOwner,"Oakwood Exchange Hub",true),
-            ("copy-11","BN-WOOD-0112","title-9","member-4","Fair",CopyState.Unavailable,"Owner",false),
-            ("copy-12","BN-WOOD-0120","title-10","member-2","Good",CopyState.PickupExpired,"Oakwood Exchange Hub",true)
-        };
-        foreach (var item in seedCopies)
-            _copies[item.Item1] = new BookCopy(item.Item1, item.Item2, item.Item3, item.Item4,
-                item.Item5, item.Item6, item.Item7, item.Item8, null);
-
-        _lockers["locker-1"] = new Locker("locker-1", "Oak Street Locker", "18 Oak Street", 24, 16, "Active");
-        _lockers["locker-2"] = new Locker("locker-2", "Library Locker", "Oakwood Library entrance", 30, 21, "Active");
-        _lockers["locker-3"] = new Locker("locker-3", "Market Locker", "Market Hall west entrance", 18, 7, "Active");
-
-        _reservations["reservation-1"] = new Reservation("reservation-1", "member-1", "title-1", "copy-1",
-            "Ready for pickup", null, "2026-12-13T18:00:00Z");
-        _reservations["reservation-2"] = new Reservation("reservation-2", "member-1", "title-2", null,
-            "Active", 2, null);
-        _reservations["reservation-3"] = new Reservation("reservation-3", "member-1", "title-6", null,
-            "Active", 4, null);
-        _reservations["reservation-4"] = new Reservation("reservation-4", "member-1", "title-7", "copy-9",
-            "Completed", null, null);
-
-        _loans["loan-1"] = new Loan("loan-1", "copy-2", "member-1", "2026-11-21", "2026-12-12", 0, "Active");
-        _loans["loan-2"] = new Loan("loan-2", "copy-7", "member-1", "2026-10-30", "2026-12-09", 1, "Active");
-
-        _issues["issue-1"] = new Issue("issue-1", "copy-8", "Damage", "In review", "High",
-            "Water damage reported on the back cover.", "2026-12-09");
-        _issues["issue-2"] = new Issue("issue-2", "copy-7", "Overdue", "Open", "Medium",
-            "Loan is overdue and the borrower has not confirmed return.", "2026-12-10");
-
-        _notifications["notification-1"] = new Notification("notification-1", "Book ready",
-            "The Martian is ready at Oak Street Locker.", false, "/app/my-requests");
-        _notifications["notification-2"] = new Notification("notification-2", "Loan due soon",
-            "The Midnight Library is due December 12.", false, "/app/my-loans");
-
-        _custodyEvents["event-1"] = new CustodyEvent("event-1", "copy-1", "Returned to hub",
-            "Morgan Chen", "Oakwood Exchange Hub", "2026-12-10T09:20:00Z", "Good condition");
-        _custodyEvents["event-2"] = new CustodyEvent("event-2", "copy-1", "Assigned to route",
-            "Morgan Chen", "Oakwood Exchange Hub", "2026-12-10T10:05:00Z", null);
-        _custodyEvents["event-3"] = new CustodyEvent("event-3", "copy-1", "Ready for pickup",
-            "Morgan Chen", "Oak Street Locker", "2026-12-10T11:15:00Z", null);
-
-        _metrics.Add(new PilotMetric("Week 1", 12, 84, 18, 94, 2m, 7m, 35));
-        _metrics.Add(new PilotMetric("Week 2", 16, 96, 26, 92, 3m, 6m, 42));
-        _metrics.Add(new PilotMetric("Week 3", 21, 118, 31, 91, 2.8m, 6.5m, 48));
-        _metrics.Add(new PilotMetric("Week 4", 24, 132, 38, 93, 2.2m, 5.8m, 51));
+        cancellationToken.ThrowIfCancellationRequested();
+        return operation();
     }
+
+    private static Member MapMember(MemberEntity x) => new(x.Id, x.DisplayName, x.Email, x.Role, x.Status,
+        x.PreferredLockerId, x.CreditBalance, x.ActiveLoanCount, x.CopyCount);
+    private static BookTitle MapTitle(BookTitleEntity x) => new(x.Id, x.Isbn, x.Title,
+        JsonSerializer.Deserialize<string[]>(x.AuthorsJson) ?? Array.Empty<string>(),
+        x.Publisher, x.Language, x.PublicationYear, x.CoverColor, x.AvailableCopies, x.QueueLength);
+    private static BookCopy MapCopy(BookCopyEntity x) => new(x.Id, x.Code, x.TitleId, x.OwnerId,
+        x.Condition, Enum.Parse<CopyState>(x.State), x.Location, x.LendingAvailable, x.Notes, x.LibraryId);
+    private static Reservation MapReservation(ReservationEntity x) => new(x.Id, x.MemberId, x.TitleId,
+        x.CopyId, x.Status, x.QueuePosition, x.Deadline);
+    private static Loan MapLoan(LoanEntity x) => new(x.Id, x.CopyId, x.BorrowerId, x.StartDate,
+        x.DueDate, x.RenewalCount, x.Status);
+    private static Locker MapLocker(LockerEntity x) => new(x.Id, x.Name, x.Address, x.Capacity, x.Occupancy, x.Status);
+    private static CustodyEvent MapCustody(CustodyEventEntity x) => new(x.Id, x.CopyId, x.Type,
+        x.Actor, x.Location, x.Timestamp, x.Notes);
+    private static Issue MapIssue(IssueEntity x) => new(x.Id, x.CopyId, x.Category, x.Status,
+        x.Severity, x.Description, x.CreatedAt);
+    private static Notification MapNotification(NotificationEntity x) => new(x.Id, x.Title, x.Message,
+        x.Read, x.Href);
+    private static PilotMetric MapMetric(PilotMetricEntity x) => new(x.Period, x.ActiveMembers,
+        x.CatalogedCopies, x.SuccessfulPickups, x.OnTimeReturns, x.DisputedPercent,
+        x.OperatorMinutes, x.RepeatBorrowers);
 }

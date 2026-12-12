@@ -22,12 +22,12 @@ export default function LoansPage() {
             const copy = mockRepository.getOperatorWorkQueue().find((item) => item.id === loan.copyId) ?? mockRepository.getMyCopies().find((item) => item.id === loan.copyId);
             const book = copy ? mockRepository.getBookTitle(copy.titleId) : undefined;
             return (
-              <Box key={loan.id} borderWidth="1px" borderRadius="xl" p={5} bg="bg.panel">
+              <Box key={loan.id} borderWidth="1px" borderColor="var(--line)" borderRadius="xl" p={5} bg="var(--panel)" color="var(--foreground)">
                 <Flex justify="space-between" gap={4} direction={{ base: "column", sm: "row" }}>
                   <Box>
                     <Text fontWeight="bold" fontSize="lg">{book?.title ?? "Borrowed book"}</Text>
                     <DueDateWarning dueDate={loan.dueDate} />
-                    <Text mt={2} fontSize="sm" color="fg.muted">{loan.renewalCount}/1 renewals used</Text>
+                    <Text mt={2} fontSize="sm" color="var(--muted)">{loan.renewalCount}/1 renewals used</Text>
                   </Box>
                   <Flex gap={2} align="start" wrap="wrap">
                     <Button size="sm" variant="outline" disabled={loan.renewalCount >= 1}>Request renewal</Button>
