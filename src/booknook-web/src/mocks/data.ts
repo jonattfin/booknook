@@ -1,10 +1,12 @@
 import type {
   BookCopy,
   BookTitle,
+  City,
   CustodyEvent,
   Issue,
   Loan,
   Locker,
+  Library,
   Member,
   Notification,
   PilotMetric,
@@ -31,6 +33,17 @@ export const members: Member[] = [
   { id: "member-5", name: "Alex Morgan", email: "alex@example.com", role: "member", status: "Pending", preferredLockerId: "locker-2", creditBalance: 0, activeLoanCount: 0, copyCount: 0 },
 ];
 
+export const cities: City[] = [
+  { id: "city-1", name: "Oakwood", region: "California", country: "United States" },
+  { id: "city-2", name: "Riverside", region: "California", country: "United States" },
+];
+
+export const libraries: Library[] = [
+  { id: "library-1", cityId: "city-1", name: "Oakwood Central Library", address: "100 Main Street", status: "Active" },
+  { id: "library-2", cityId: "city-1", name: "Oakwood East Hub", address: "18 Oak Street", status: "Active" },
+  { id: "library-3", cityId: "city-2", name: "Riverside Community Library", address: "25 River Road", status: "Active" },
+];
+
 export const books: BookTitle[] = [
   { id: "title-1", isbn: "9780307887436", title: "The Martian", authors: ["Andy Weir"], publisher: "Crown", language: "English", publicationYear: 2014, coverColor: "#b95b3d", availableCopies: 2, queueLength: 0 },
   { id: "title-2", isbn: "9780062316110", title: "The Alchemist", authors: ["Paulo Coelho"], publisher: "HarperOne", language: "English", publicationYear: 2014, coverColor: "#d3a64a", availableCopies: 0, queueLength: 3 },
@@ -47,18 +60,18 @@ export const books: BookTitle[] = [
 ];
 
 export const copies: BookCopy[] = [
-  { id: "copy-1", code: "BN-WOOD-0042", titleId: "title-1", ownerId: "member-2", condition: "Good", state: "Available", location: "Oak Street Locker", lendingAvailable: true },
-  { id: "copy-2", code: "BN-WOOD-0043", titleId: "title-1", ownerId: "member-1", condition: "Good", state: "With borrower", location: "With Morgan Chen", lendingAvailable: true },
-  { id: "copy-3", code: "BN-WOOD-0051", titleId: "title-2", ownerId: "member-1", condition: "Fair", state: "Awaiting owner deposit", location: "Owner", lendingAvailable: true },
-  { id: "copy-4", code: "BN-WOOD-0060", titleId: "title-3", ownerId: "member-3", condition: "Good", state: "At hub", location: "Oakwood Exchange Hub", lendingAvailable: true },
-  { id: "copy-5", code: "BN-WOOD-0061", titleId: "title-3", ownerId: "member-2", condition: "Good", state: "Assigned to route", location: "Oakwood Exchange Hub", lendingAvailable: true },
-  { id: "copy-6", code: "BN-WOOD-0074", titleId: "title-4", ownerId: "member-1", condition: "New", state: "Ready for pickup", location: "Library Locker", lendingAvailable: true },
-  { id: "copy-7", code: "BN-WOOD-0088", titleId: "title-5", ownerId: "member-1", condition: "Good", state: "Loan overdue", location: "Oakwood Exchange Hub", lendingAvailable: true },
-  { id: "copy-8", code: "BN-WOOD-0091", titleId: "title-6", ownerId: "member-1", condition: "Damaged", state: "Disputed", location: "Oakwood Exchange Hub", lendingAvailable: false },
-  { id: "copy-9", code: "BN-WOOD-0100", titleId: "title-7", ownerId: "member-2", condition: "Good", state: "Returned to hub", location: "Oakwood Exchange Hub", lendingAvailable: true },
-  { id: "copy-10", code: "BN-WOOD-0103", titleId: "title-8", ownerId: "member-3", condition: "Good", state: "Returning to owner", location: "Oakwood Exchange Hub", lendingAvailable: true },
-  { id: "copy-11", code: "BN-WOOD-0112", titleId: "title-9", ownerId: "member-4", condition: "Fair", state: "Unavailable", location: "Owner", lendingAvailable: false },
-  { id: "copy-12", code: "BN-WOOD-0120", titleId: "title-10", ownerId: "member-2", condition: "Good", state: "Pickup expired", location: "Oakwood Exchange Hub", lendingAvailable: true },
+  { id: "copy-1", code: "BN-WOOD-0042", titleId: "title-1", ownerId: "member-2", condition: "Good", state: "Available", location: "Oak Street Locker", lendingAvailable: true, libraryId: "library-2" },
+  { id: "copy-2", code: "BN-WOOD-0043", titleId: "title-1", ownerId: "member-1", condition: "Good", state: "With borrower", location: "With Morgan Chen", lendingAvailable: true, libraryId: "library-1" },
+  { id: "copy-3", code: "BN-WOOD-0051", titleId: "title-2", ownerId: "member-1", condition: "Fair", state: "Awaiting owner deposit", location: "Owner", lendingAvailable: true, libraryId: "library-1" },
+  { id: "copy-4", code: "BN-WOOD-0060", titleId: "title-3", ownerId: "member-3", condition: "Good", state: "At hub", location: "Oakwood Exchange Hub", lendingAvailable: true, libraryId: "library-1" },
+  { id: "copy-5", code: "BN-WOOD-0061", titleId: "title-3", ownerId: "member-2", condition: "Good", state: "Assigned to route", location: "Oakwood Exchange Hub", lendingAvailable: true, libraryId: "library-2" },
+  { id: "copy-6", code: "BN-WOOD-0074", titleId: "title-4", ownerId: "member-1", condition: "New", state: "Ready for pickup", location: "Library Locker", lendingAvailable: true, libraryId: "library-1" },
+  { id: "copy-7", code: "BN-WOOD-0088", titleId: "title-5", ownerId: "member-1", condition: "Good", state: "Loan overdue", location: "Oakwood Exchange Hub", lendingAvailable: true, libraryId: "library-1" },
+  { id: "copy-8", code: "BN-WOOD-0091", titleId: "title-6", ownerId: "member-1", condition: "Damaged", state: "Disputed", location: "Oakwood Exchange Hub", lendingAvailable: false, libraryId: "library-3" },
+  { id: "copy-9", code: "BN-WOOD-0100", titleId: "title-7", ownerId: "member-2", condition: "Good", state: "Returned to hub", location: "Oakwood Exchange Hub", lendingAvailable: true, libraryId: "library-3" },
+  { id: "copy-10", code: "BN-WOOD-0103", titleId: "title-8", ownerId: "member-3", condition: "Good", state: "Returning to owner", location: "Oakwood Exchange Hub", lendingAvailable: true, libraryId: "library-2" },
+  { id: "copy-11", code: "BN-WOOD-0112", titleId: "title-9", ownerId: "member-4", condition: "Fair", state: "Unavailable", location: "Owner", lendingAvailable: false, libraryId: "library-3" },
+  { id: "copy-12", code: "BN-WOOD-0120", titleId: "title-10", ownerId: "member-2", condition: "Good", state: "Pickup expired", location: "Oakwood Exchange Hub", lendingAvailable: true, libraryId: "library-1" },
 ];
 
 export const reservations: Reservation[] = [

@@ -10,6 +10,32 @@
   --panel-raised: #f7f8f9;
 }
 
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --background: #17181c;
+  --foreground: #f4f4f5;
+  --muted: #a7a9b0;
+  --line: #36383f;
+  --panel: #202127;
+  --panel-raised: #292b32;
+  --shadow: rgba(0, 0, 0, 0.32);
+  --inverse: #17181c;
+  --inverse-foreground: #f4f4f5;
+  --chakra-colors-bg-panel: #202127;
+  --chakra-colors-bg-subtle: #292b32;
+  --chakra-colors-bg-muted: #292b32;
+  --chakra-colors-fg: #f4f4f5;
+  --chakra-colors-fg-muted: #a7a9b0;
+  --chakra-colors-fg-subtle: #858891;
+  --chakra-colors-border: #36383f;
+}
+
+:root:not([data-theme="dark"]) {
+  --shadow: rgba(29, 31, 36, 0.08);
+  --inverse: #1d1f24;
+  --inverse-foreground: #ffffff;
+}
+
 html {
   height: 100%;
 }
@@ -47,6 +73,50 @@ input,
 select,
 textarea {
   font: inherit;
+}
+
+.chakra-button {
+  min-height: 44px;
+  padding-inline: 18px;
+  border-radius: 12px;
+  font-weight: 750;
+  letter-spacing: -0.01em;
+  gap: 8px;
+  box-shadow: 0 3px 0 var(--line), 0 8px 18px var(--shadow);
+  transition:
+    transform 160ms ease,
+    box-shadow 160ms ease,
+    background 160ms ease,
+    border-color 160ms ease;
+}
+
+.chakra-button:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 5px 0 var(--line), 0 12px 24px var(--shadow);
+}
+
+.chakra-button:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--line), 0 4px 10px var(--shadow);
+}
+
+.chakra-button[data-variant="outline"] {
+  border-width: 1px;
+  border-color: var(--line);
+  background: var(--panel);
+  color: var(--foreground);
+  box-shadow: 0 3px 0 var(--line), 0 8px 18px var(--shadow);
+}
+
+.chakra-button[data-variant="ghost"] {
+  box-shadow: none;
+  background: transparent;
+}
+
+.chakra-button:disabled {
+  opacity: 0.48;
+  box-shadow: none;
+  cursor: not-allowed;
 }
 
 ::selection {

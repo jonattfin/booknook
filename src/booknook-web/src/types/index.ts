@@ -54,6 +54,7 @@ export interface BookCopy {
   location: string;
   lendingAvailable: boolean;
   notes?: string;
+  libraryId?: string;
 }
 
 export interface Reservation {
@@ -122,4 +123,27 @@ export interface PilotMetric {
   disputedPercent: number;
   operatorMinutes: number;
   repeatBorrowers: number;
+}
+
+export interface City {
+  id: string;
+  name: string;
+  region: string;
+  country: string;
+}
+
+export interface Library {
+  id: string;
+  cityId: string;
+  name: string;
+  address: string;
+  status: "Active" | "Disabled";
+}
+
+export interface BookSearchPage {
+  items: BookTitle[];
+  totalCount: number;
+  page: number;
+  pageSize: number;
+  hasNextPage: boolean;
 }

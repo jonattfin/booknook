@@ -16,21 +16,21 @@ export default function CopyDetailPage({ params }: { params: Promise<{ copyId: s
     <>
       <PageHeader title={book?.title ?? "Book copy"} description={`${copy.code} · ${copy.condition} condition`} />
       <SimpleGrid columns={{ base: 1, md: 2 }} gap={5}>
-        <Box borderWidth="1px" borderRadius="xl" p={5} bg="bg.panel">
+        <Box borderWidth="1px" borderColor="var(--line)" borderRadius="xl" p={5} bg="var(--panel)" color="var(--foreground)">
           <Heading size="sm">Copy status</Heading>
           <Box mt={4}><CopyStatusBadge state={copy.state} /></Box>
-          <Text mt={4} fontSize="sm" color="fg.muted">Current location</Text>
+          <Text mt={4} fontSize="sm" color="var(--muted)">Current location</Text>
           <Text fontWeight="bold">{copy.location}</Text>
-          <Text mt={4} fontSize="sm" color="fg.muted">Lending availability</Text>
+          <Text mt={4} fontSize="sm" color="var(--muted)">Lending availability</Text>
           <Text fontWeight="bold">{copy.lendingAvailable ? "Lending enabled" : "Lending paused"}</Text>
           <Flex mt={5} gap={2} wrap="wrap">
             <Button size="sm" variant="outline">{copy.lendingAvailable ? "Pause lending" : "Resume lending"}</Button>
             <Button size="sm" variant="outline">Request recall</Button>
           </Flex>
         </Box>
-        <Box borderWidth="1px" borderRadius="xl" p={5} bg="bg.panel">
+        <Box borderWidth="1px" borderColor="var(--line)" borderRadius="xl" p={5} bg="var(--panel)" color="var(--foreground)">
           <Heading size="sm" mb={5}>Custody timeline</Heading>
-          {events.length ? <StatusTimeline events={events} /> : <Text color="fg.muted">No custody events for this prototype copy.</Text>}
+          {events.length ? <StatusTimeline events={events} /> : <Text color="var(--muted)">No custody events for this prototype copy.</Text>}
         </Box>
       </SimpleGrid>
     </>
