@@ -1,10 +1,25 @@
+"use client";
+
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import { Box, Button, Flex, Heading, Text } from "@chakra-ui/react";
-import { mockRepository } from "@/providers/mock-repository";
+import { graphqlRepository } from "@/providers/graphql-repository";
+import type { BookTitle, Listing } from "@/types";
 import { PageHeader } from "@/components/shared";
 
 export default function SellerListingsPage() {
-  const listings = mockRepository.getMyListings();
+  const [listings, setListings] = useState<Listing[]>([]);
+  const [titles, setTitles] = useState<Record<string, BookTitle>>({});
+  useEffect(() => {
+    graphqlRepository.getMyListings().then((items) => {
+      setListings(items);
+      items.forEach((listing) => {
+        graphqlRepository.getBookTitle(listing.titleId).then((title) => {
+          if (title) setTitles((current) => ({ ...current, [listing.titleId]: title }));
+        });
+      });
+    });
+  }, []);
   return (
     <>
       <PageHeader title="My listings" description="Manage listing status, pricing, and inventory." action={<Button asChild variant="outline" aria-label="Create listing"><Link href="/app/seller/listings/new">
@@ -12,7 +27,7 @@ export default function SellerListingsPage() {
         Create
       </Link></Button>} />
       {listings.map((listing) => {
-        const title = mockRepository.getBookTitle(listing.titleId);
+        const title = titles[listing.titleId];
         return (
           <Flex key={listing.id} className="book-card" p={5} mb={3} borderRadius="16px" border="1px solid var(--line)" bg="var(--panel)" justify="space-between" align="center">
             <Flex align="center" gap={4}>

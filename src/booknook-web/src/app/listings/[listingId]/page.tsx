@@ -3,35 +3,52 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { notFound } from "next/navigation";
-import { Suspense, use, useState } from "react";
+import { Suspense, use, useEffect, useState } from "react";
 import { Box, Button, Flex, Heading, SimpleGrid, Text } from "@chakra-ui/react";
-import { mockRepository } from "@/providers/mock-repository";
+import { graphqlRepository } from "@/providers/graphql-repository";
+import type { BookTitle, Listing, Member } from "@/types";
 import { PublicHeader } from "@/components/public-header";
 import { useCart } from "@/components/cart-context";
 
 function ListingContent({ params }: { params: Promise<{ listingId: string }> }) {
   const router = useRouter();
-  const { add, count } = useCart();
+  const { add } = useCart();
   const { listingId } = use(params);
-  const listing = mockRepository.getListing(listingId);
-  if (!listing) notFound();
-  const title = mockRepository.getBookTitle(listing.titleId);
-  const seller = mockRepository.getMember(listing.sellerId);
+  const [listing, setListing] = useState<Listing | null>(null);
+  const [title, setTitle] = useState<BookTitle | null>(null);
+  const [seller, setSeller] = useState<Member | null>(null);
+  const [recommendations, setRecommendations] = useState<Listing[]>([]);
+  const [recommendationTitles, setRecommendationTitles] = useState<Record<string, BookTitle>>({});
   const [activeImage, setActiveImage] = useState(0);
+  useEffect(() => {
+    graphqlRepository.getListing(listingId).then((value) => {
+      if (!value) {
+        notFound();
+        return;
+      }
+      setListing(value);
+      graphqlRepository.getBookTitle(value.titleId).then(setTitle);
+      graphqlRepository.getMember(value.sellerId).then(setSeller);
+    });
+  }, [listingId]);
+  useEffect(() => {
+    graphqlRepository.searchListings({ limit: 100 }).then((page) => {
+      const items = page.items.filter((item) => item.id !== listingId).slice(0, 8);
+      setRecommendations(items);
+      items.forEach((item) => {
+        graphqlRepository.getBookTitle(item.titleId).then((itemTitle) => {
+          if (itemTitle) setRecommendationTitles((current) => ({ ...current, [item.titleId]: itemTitle }));
+        });
+      });
+    });
+  }, [listingId]);
+  if (!listing) return null;
   const photos = title ? [
     title.coverImage,
     `https://picsum.photos/seed/booknook-${listing.id}-spine/900/1200`,
     `https://picsum.photos/seed/booknook-${listing.id}-pages/900/1200`,
     `https://picsum.photos/seed/booknook-${listing.id}-back/900/1200`,
   ] : [];
-  const currentIndex = mockRepository.searchListings({ limit: 100 }).items.findIndex((item) => item.id === listingId);
-  const recommendations = mockRepository.searchListings({ limit: 100 }).items
-    .filter((item) => item.id !== listingId)
-    .slice(currentIndex >= 0 ? (currentIndex + 3) % 97 : 0, undefined)
-    .concat(mockRepository.searchListings({ limit: 100 }).items.filter((item) => item.id !== listingId))
-    .filter((item, index, items) => items.findIndex((candidate) => candidate.id === item.id) === index)
-    .slice(0, 8);
-
   return (
     <>
       <PublicHeader />
@@ -155,7 +172,7 @@ function ListingContent({ params }: { params: Promise<{ listingId: string }> }) 
       <Heading size="lg" mb={5}>You might also like</Heading>
       <SimpleGrid columns={{ base: 1, sm: 2, md: 4 }} gap={4}>
         {recommendations.map((recommendation) => {
-          const recommendationTitle = mockRepository.getBookTitle(recommendation.titleId);
+          const recommendationTitle = recommendationTitles[recommendation.titleId];
           return (
             <Link key={recommendation.id} href={`/listings/${recommendation.id}`} style={{ textDecoration: "none", color: "inherit" }}>
               <Flex className="book-card" p={4} borderRadius="18px" bg="var(--panel)" border="1px solid var(--line)" gap={4} h="100%">

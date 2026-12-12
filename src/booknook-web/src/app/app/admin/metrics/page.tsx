@@ -1,9 +1,16 @@
+ "use client";
+
+import { useEffect, useState } from "react";
 import { SimpleGrid, Box, Heading, Text } from "@chakra-ui/react";
-import { mockRepository } from "@/providers/mock-repository";
+import { graphqlRepository } from "@/providers/graphql-repository";
+import type { MarketplaceMetric } from "@/types";
 import { PageHeader } from "@/components/shared";
 
 export default function AdminMetricsPage() {
-  const metrics = mockRepository.getAdminMetrics();
+  const [metrics, setMetrics] = useState<MarketplaceMetric[]>([]);
+  useEffect(() => {
+    graphqlRepository.getAdminMetrics().then(setMetrics);
+  }, []);
   const latest = metrics.at(-1);
   if (!latest) return null;
   return (

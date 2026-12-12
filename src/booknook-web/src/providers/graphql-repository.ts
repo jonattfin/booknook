@@ -1,0 +1,135 @@
+import type { Listing, ListingSearchPage, Member, Order, BookTitle, MarketplaceMetric } from "@/types";
+
+const graphqlUrl = process.env.NEXT_PUBLIC_GRAPHQL_URL ?? "/graphql";
+
+async function graphql<T>(query: string, variables?: Record<string, unknown>): Promise<T> {
+  const response = await fetch(graphqlUrl, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ query, variables }),
+  });
+  if (!response.ok) throw new Error(`GraphQL request failed: ${response.status}`);
+  const result = await response.json() as { data?: T; errors?: Array<{ message: string }> };
+  if (result.errors?.length) throw new Error(result.errors.map((error) => error.message).join("; "));
+  if (!result.data) throw new Error("GraphQL response contained no data.");
+  return result.data;
+}
+
+export const graphqlRepository = {
+  async getMe(): Promise<Member> {
+    const data = await graphql<{ me: Member }>(`query { me { id name email role status storefrontName salesCount purchaseCount rating avatarUrl location bio } }`);
+    return data.me;
+  },
+  async getMember(id: string): Promise<Member | null> {
+    const data = await graphql<{ member: Member | null }>(`query($id: String!) { member(id: $id) { id name email role status storefrontName salesCount purchaseCount rating avatarUrl location bio } }`, { id });
+    return data.member;
+  },
+  async getMembers(input: { limit?: number; offset?: number } = {}) {
+    const data = await graphql<{ members: { items: Member[]; totalCount: number; limit: number; offset: number; hasNextPage: boolean } }>(
+      `query($input: MembersInput) { members(input: $input) { items { id name email role status storefrontName salesCount purchaseCount rating avatarUrl location bio } totalCount limit offset hasNextPage } }`,
+      { input },
+    );
+    return data.members;
+  },
+  async searchListings(input: { query?: string; condition?: string; format?: string; limit?: number; offset?: number } = {}): Promise<ListingSearchPage> {
+    const data = await graphql<{ searchListings: ListingSearchPage }>(
+      `query($input: SearchListingsInput) { searchListings(input: $input) { items { id titleId sellerId format condition status description defects priceMinor currency shippingMinor imageCount createdAt } totalCount limit offset hasNextPage } }`,
+      { input },
+    );
+    return data.searchListings;
+  },
+  async getListing(id: string): Promise<Listing | null> {
+    const data = await graphql<{ listing: Listing | null }>(`query($id: String!) { listing(id: $id) { id titleId sellerId format condition status description defects priceMinor currency shippingMinor imageCount createdAt } }`, { id });
+    return data.listing;
+  },
+  async getBookTitle(id: string): Promise<BookTitle | null> {
+    const data = await graphql<{ title: BookTitle | null }>(
+      `query($id: String!) { title(id: $id) { id isbn title authors publisher language publicationYear coverColor coverImage summary activeListingCount } }`,
+      { id },
+    );
+    return data.title;
+  },
+  async getMemberListings(memberId: string, input: { limit?: number; offset?: number } = {}): Promise<ListingSearchPage> {
+    const data = await graphql<{ memberListings: ListingSearchPage }>(
+      `query($input: MemberListingsInput!) { memberListings(input: $input) { items { id titleId sellerId format condition status description defects priceMinor currency shippingMinor imageCount createdAt } totalCount limit offset hasNextPage } }`,
+      { input: { memberId, ...input } },
+    );
+    return data.memberListings;
+  },
+  async getMyListings(): Promise<Listing[]> {
+    const data = await graphql<{ myListings: Listing[] }>(`query { myListings { id titleId sellerId format condition status description defects priceMinor currency shippingMinor imageCount createdAt } }`);
+    return data.myListings;
+  },
+  async getMyFavorites(): Promise<Listing[]> {
+    const data = await graphql<{ myFavorites: Listing[] }>(`query { myFavorites { id titleId sellerId format condition status description defects priceMinor currency shippingMinor imageCount createdAt } }`);
+    return data.myFavorites;
+  },
+  async getMyOrders(): Promise<Order[]> {
+    const data = await graphql<{ myOrders: Order[] }>(`query { myOrders { id buyerId sellerId listingId listingTitleSnapshot itemSubtotalMinor shippingMinor totalMinor currency status paymentReference trackingNumber carrier createdAt } }`);
+    return data.myOrders;
+  },
+  async getSellerOrders(): Promise<Order[]> {
+    const data = await graphql<{ sellerOrders: Order[] }>(`query { sellerOrders { id buyerId sellerId listingId listingTitleSnapshot itemSubtotalMinor shippingMinor totalMinor currency status paymentReference trackingNumber carrier createdAt } }`);
+    return data.sellerOrders;
+  },
+  async getAdminMetrics(): Promise<MarketplaceMetric[]> {
+    const data = await graphql<{ adminMetrics: MarketplaceMetric[] }>(
+      `query { adminMetrics { period activeMembers activeListings completedSales checkoutConversion paymentFailurePercent disputePercent } }`,
+    );
+    return data.adminMetrics;
+  },
+  async getCart() {
+    const data = await graphql<{ cart: { id: string; items: Listing[]; itemCount: number; subtotalMinor: number; currency: string } }>(
+      `query { cart { id items { id titleId sellerId format condition status description defects priceMinor currency shippingMinor imageCount createdAt } itemCount subtotalMinor currency } }`,
+    );
+    return data.cart;
+  },
+  async addToCart(listingId: string) {
+    const data = await graphql<{ addToCart: { itemCount: number } }>(
+      `mutation($input: AddToCartInput!) { addToCart(input: $input) { itemCount } }`,
+      { input: { listingId } },
+    );
+    return data.addToCart;
+  },
+  async removeFromCart(listingId: string) {
+    const data = await graphql<{ removeFromCart: { itemCount: number } }>(
+      `mutation($input: RemoveFromCartInput!) { removeFromCart(input: $input) { itemCount } }`,
+      { input: { listingId } },
+    );
+    return data.removeFromCart;
+  },
+  async clearCart() {
+    const data = await graphql<{ clearCart: { itemCount: number } }>(
+      `mutation { clearCart { itemCount } }`,
+    );
+    return data.clearCart;
+  },
+  async followMember(memberId: string) {
+    const data = await graphql<{ followMember: Member }>(
+      `mutation($input: FollowMemberInput!) { followMember(input: $input) { id name } }`,
+      { input: { memberId } },
+    );
+    return data.followMember;
+  },
+  async unfollowMember(memberId: string) {
+    const data = await graphql<{ unfollowMember: Member }>(
+      `mutation($input: FollowMemberInput!) { unfollowMember(input: $input) { id name } }`,
+      { input: { memberId } },
+    );
+    return data.unfollowMember;
+  },
+  async updateProfile(input: { displayName: string; email: string; storefrontName: string }) {
+    const data = await graphql<{ updateProfile: Member }>(
+      `mutation($input: UpdateProfileInput!) { updateProfile(input: $input) { id name email role status storefrontName salesCount purchaseCount rating avatarUrl location bio } }`,
+      { input },
+    );
+    return data.updateProfile;
+  },
+  async createListing(input: { isbn: string; title: string; format: Listing["format"]; condition: Listing["condition"]; description: string; priceMinor: number; shippingMinor: number }): Promise<Listing> {
+    const data = await graphql<{ createListing: Listing }>(
+      `mutation($input: CreateListingInput!) { createListing(input: $input) { id titleId sellerId format condition status description defects priceMinor currency shippingMinor imageCount createdAt } }`,
+      { input: { ...input, currency: "RON", imageCount: 1 } },
+    );
+    return data.createListing;
+  },
+};

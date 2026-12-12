@@ -1,14 +1,27 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import { Box, Button, Flex, Heading, Text } from "@chakra-ui/react";
 import { useCart } from "@/components/cart-context";
-import { mockRepository } from "@/providers/mock-repository";
+import { graphqlRepository } from "@/providers/graphql-repository";
+import type { BookTitle, Listing } from "@/types";
 import { PageHeader, EmptyState } from "@/components/shared";
 
 export default function CartPage() {
   const { items, count, remove, clear } = useCart();
-  const cartItems = items.map((id) => mockRepository.getListing(id)).filter((listing): listing is NonNullable<ReturnType<typeof mockRepository.getListing>> => Boolean(listing));
+  const [cartItems, setCartItems] = useState<Listing[]>([]);
+  const [titles, setTitles] = useState<Record<string, BookTitle>>({});
+  useEffect(() => {
+    graphqlRepository.getCart().then((cart) => {
+      setCartItems(cart.items);
+      cart.items.forEach((listing) => {
+        graphqlRepository.getBookTitle(listing.titleId).then((title) => {
+          if (title) setTitles((current) => ({ ...current, [listing.titleId]: title }));
+        });
+      });
+    });
+  }, [items]);
 
   if (count === 0) {
     return (
@@ -19,7 +32,7 @@ export default function CartPage() {
     );
   }
 
-  const subtotal = cartItems.reduce((sum: number, listing: NonNullable<ReturnType<typeof mockRepository.getListing>>) => sum + listing.priceMinor, 0);
+  const subtotal = cartItems.reduce((sum: number, listing) => sum + listing.priceMinor, 0);
 
   return (
     <>
@@ -35,8 +48,8 @@ export default function CartPage() {
       />
       <Flex direction={{ base: "column", md: "row" }} align="start" gap={6}>
         <Box flex="1" w="full">
-          {cartItems.map((listing: NonNullable<ReturnType<typeof mockRepository.getListing>>) => {
-            const title = mockRepository.getBookTitle(listing.titleId);
+          {cartItems.map((listing) => {
+            const title = titles[listing.titleId];
             return (
               <Flex key={listing.id} className="book-card" p={4} mb={3} borderRadius="6px" border="1px solid var(--line)" bg="#ffffff" gap={4} align="center">
                 <Box className="book-cover" w="72px" h="108px" flexShrink={0} borderRadius="10px" backgroundImage={`url(${title?.coverImage})`} backgroundSize="cover" backgroundPosition="center" />

@@ -1,15 +1,30 @@
+"use client";
+
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import { Box, Flex, Heading, Text } from "@chakra-ui/react";
-import { mockRepository } from "@/providers/mock-repository";
+import { graphqlRepository } from "@/providers/graphql-repository";
+import type { BookTitle, Listing } from "@/types";
 import { PageHeader } from "@/components/shared";
 
 export default function FavoritesPage() {
-  const listings = mockRepository.searchListings({ limit: 3 }).items.slice(0, 2);
+  const [listings, setListings] = useState<Listing[]>([]);
+  const [titles, setTitles] = useState<Record<string, BookTitle>>({});
+  useEffect(() => {
+    graphqlRepository.getMyFavorites().then((items) => {
+      setListings(items);
+      items.forEach((listing) => {
+        graphqlRepository.getBookTitle(listing.titleId).then((title) => {
+          if (title) setTitles((current) => ({ ...current, [listing.titleId]: title }));
+        });
+      });
+    });
+  }, []);
   return (
     <>
       <PageHeader title="Favorites" description="Listings saved for later." />
       {listings.map((listing) => {
-        const title = mockRepository.getBookTitle(listing.titleId);
+        const title = titles[listing.titleId];
         return (
           <Link key={listing.id} href={`/listings/${listing.id}`}>
             <Flex className="book-card" p={5} mb={3} borderRadius="16px" border="1px solid var(--line)" bg="var(--panel)" gap={4} align="center">

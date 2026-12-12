@@ -204,3 +204,13 @@ Production values require verified partner reporting.
 - follow state is unique per follower/followed pair;
 - events are append-only;
 - state changes and events commit atomically.
+
+## 15. In-Memory Implementation Phase
+
+For the current implementation, EF Core uses `UseInMemoryDatabase`. The
+provider is an infrastructure choice behind `IRepository<TEntity>`,
+`IUnitOfWork`, and `BookNookStore`.
+
+Frontend operations must use GraphQL rather than frontend fixtures. Browser
+localStorage may only cache UI preference or transient state, never catalog,
+cart, profile, or ownership data.

@@ -1,16 +1,32 @@
+"use client";
+
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import { Box, Flex, Heading, Text } from "@chakra-ui/react";
-import { mockRepository } from "@/providers/mock-repository";
+import { graphqlRepository } from "@/providers/graphql-repository";
+import type { BookTitle, Listing, Order } from "@/types";
 import { PageHeader } from "@/components/shared";
 
 export default function OrdersPage() {
-  const orders = mockRepository.getMyOrders();
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [titles, setTitles] = useState<Record<string, BookTitle>>({});
+  useEffect(() => {
+    graphqlRepository.getMyOrders().then((items) => {
+      setOrders(items);
+      items.forEach((order) => {
+        graphqlRepository.getListing(order.listingId).then((listing: Listing | null) => {
+          if (listing) graphqlRepository.getBookTitle(listing.titleId).then((title) => {
+            if (title) setTitles((current) => ({ ...current, [order.listingId]: title }));
+          });
+        });
+      });
+    });
+  }, []);
   return (
     <>
       <PageHeader title="My orders" description="Track purchases, delivery, returns, and disputes." />
       {orders.map((order) => {
-        const listing = mockRepository.getListing(order.listingId);
-        const title = listing ? mockRepository.getBookTitle(listing.titleId) : undefined;
+        const title = titles[order.listingId];
         return (
           <Link key={order.id} href={`/app/orders/${order.id}`} style={{ textDecoration: "none", color: "inherit" }}>
             <Flex className="book-card" p={5} mb={3} borderRadius="16px" border="1px solid var(--line)" bg="var(--panel)" gap={4}>

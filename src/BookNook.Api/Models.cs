@@ -1,13 +1,16 @@
 public sealed record Member(
     string Id,
-    string DisplayName,
+    string Name,
     string Email,
     string Role,
     string Status,
     string StorefrontName,
     int SalesCount,
     int PurchaseCount,
-    decimal Rating);
+    decimal Rating,
+    string AvatarUrl,
+    string Location,
+    string Bio);
 
 public sealed record BookTitle(
     string Id,
@@ -86,3 +89,29 @@ public sealed record ListingSearchPage(
     int Limit,
     int Offset,
     bool HasNextPage);
+
+public sealed record MemberPage(
+    IReadOnlyList<Member> Items,
+    int TotalCount,
+    int Limit,
+    int Offset,
+    bool HasNextPage);
+
+public sealed record Cart(
+    string Id,
+    IReadOnlyList<Listing> Items,
+    int ItemCount,
+    int SubtotalMinor,
+    string Currency);
+
+public sealed record Address(
+    string Id,
+    string Label,
+    string RecipientName,
+    string Line1,
+    string Line2,
+    string City,
+    string County,
+    string PostalCode,
+    string Country,
+    bool IsDefault);

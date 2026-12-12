@@ -40,6 +40,11 @@ public sealed class EfUnitOfWork : IUnitOfWork
         Disputes = new EfRepository<DisputeEntity>(context);
         Notifications = new EfRepository<NotificationEntity>(context);
         Metrics = new EfRepository<MarketplaceMetricEntity>(context);
+        Carts = new EfRepository<CartEntity>(context);
+        CartItems = new EfRepository<CartItemEntity>(context);
+        Favorites = new EfRepository<FavoriteEntity>(context);
+        Follows = new EfRepository<FollowEntity>(context);
+        Addresses = new EfRepository<AddressEntity>(context);
     }
 
     public IRepository<MemberEntity> Members { get; }
@@ -49,6 +54,11 @@ public sealed class EfUnitOfWork : IUnitOfWork
     public IRepository<DisputeEntity> Disputes { get; }
     public IRepository<NotificationEntity> Notifications { get; }
     public IRepository<MarketplaceMetricEntity> Metrics { get; }
+    public IRepository<CartEntity> Carts { get; }
+    public IRepository<CartItemEntity> CartItems { get; }
+    public IRepository<FavoriteEntity> Favorites { get; }
+    public IRepository<FollowEntity> Follows { get; }
+    public IRepository<AddressEntity> Addresses { get; }
     public Task<int> CommitAsync(CancellationToken cancellationToken = default) =>
         _context.SaveChangesAsync(cancellationToken);
     public int Commit() => _context.SaveChanges();

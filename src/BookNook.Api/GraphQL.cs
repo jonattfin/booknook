@@ -6,6 +6,14 @@ public sealed class MemberQueries
     [GraphQLName("me")]
     public Member Me(BookNookStore store, CancellationToken cancellationToken) =>
         store.GetMe(cancellationToken);
+
+    [GraphQLName("member")]
+    public Member? Member(string id, BookNookStore store, CancellationToken cancellationToken) =>
+        store.GetMember(id, cancellationToken);
+
+    [GraphQLName("members")]
+    public MemberPage Members(MembersInput? input, BookNookStore store, CancellationToken cancellationToken) =>
+        store.GetMembers(input, cancellationToken);
 }
 
 [ExtendObjectType(OperationTypeNames.Query)]
@@ -27,6 +35,18 @@ public sealed class MarketplaceQueries
     public IReadOnlyList<Listing> MyListings(BookNookStore store, CancellationToken cancellationToken) =>
         store.GetMyListings(cancellationToken);
 
+    [GraphQLName("memberListings")]
+    public ListingSearchPage MemberListings(MemberListingsInput input, BookNookStore store, CancellationToken cancellationToken) =>
+        store.GetMemberListings(input, cancellationToken);
+
+    [GraphQLName("myFavorites")]
+    public IReadOnlyList<Listing> MyFavorites(BookNookStore store, CancellationToken cancellationToken) =>
+        store.GetMyFavorites(cancellationToken);
+
+    [GraphQLName("cart")]
+    public Cart Cart(BookNookStore store, CancellationToken cancellationToken) =>
+        store.GetCart(cancellationToken);
+
     [GraphQLName("myOrders")]
     public IReadOnlyList<Order> MyOrders(BookNookStore store, CancellationToken cancellationToken) =>
         store.GetMyOrders(cancellationToken);
@@ -43,10 +63,6 @@ public sealed class MarketplaceQueries
     public IReadOnlyList<MarketplaceMetric> AdminMetrics(BookNookStore store, CancellationToken cancellationToken) =>
         store.GetAdminMetrics(cancellationToken);
 
-    [GraphQLName("members")]
-    public IReadOnlyList<Member> Members(BookNookStore store, CancellationToken cancellationToken) =>
-        store.GetMembers(cancellationToken);
-
     [GraphQLName("notifications")]
     public IReadOnlyList<Notification> Notifications(BookNookStore store, CancellationToken cancellationToken) =>
         store.GetNotifications(cancellationToken);
@@ -54,6 +70,33 @@ public sealed class MarketplaceQueries
 
 public sealed class Mutation
 {
+    [GraphQLName("followMember")]
+    public Member FollowMember(FollowMemberInput input, BookNookStore store, CancellationToken cancellationToken) =>
+        store.FollowMember(input, cancellationToken);
+
+    [GraphQLName("unfollowMember")]
+    public Member UnfollowMember(FollowMemberInput input, BookNookStore store, CancellationToken cancellationToken) =>
+        store.UnfollowMember(input, cancellationToken);
+
+    [GraphQLName("addFavorite")]
+    public Listing AddFavorite(AddFavoriteInput input, BookNookStore store, CancellationToken cancellationToken) =>
+        store.AddFavorite(input, cancellationToken);
+
+    [GraphQLName("removeFavorite")]
+    public Listing RemoveFavorite(RemoveFavoriteInput input, BookNookStore store, CancellationToken cancellationToken) =>
+        store.RemoveFavorite(input, cancellationToken);
+
+    [GraphQLName("addToCart")]
+    public Cart AddToCart(AddToCartInput input, BookNookStore store, CancellationToken cancellationToken) =>
+        store.AddToCart(input, cancellationToken);
+
+    [GraphQLName("removeFromCart")]
+    public Cart RemoveFromCart(RemoveFromCartInput input, BookNookStore store, CancellationToken cancellationToken) =>
+        store.RemoveFromCart(input, cancellationToken);
+
+    [GraphQLName("clearCart")]
+    public Cart ClearCart(BookNookStore store, CancellationToken cancellationToken) =>
+        store.ClearCart(cancellationToken);
     [GraphQLName("createListing")]
     public Listing CreateListing(CreateListingInput input, BookNookStore store, CancellationToken cancellationToken) =>
         store.CreateListing(input, cancellationToken);
