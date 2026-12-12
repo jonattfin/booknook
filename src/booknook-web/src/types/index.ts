@@ -13,6 +13,9 @@ export interface Member {
   salesCount: number;
   purchaseCount: number;
   rating: number;
+  avatarUrl: string;
+  location: string;
+  bio: string;
 }
 
 export interface BookTitle {
@@ -24,6 +27,8 @@ export interface BookTitle {
   language: string;
   publicationYear: number;
   coverColor: string;
+  coverImage: string;
+  summary: string;
   activeListingCount: number;
 }
 

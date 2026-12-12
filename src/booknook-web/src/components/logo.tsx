@@ -18,8 +18,8 @@ export function Logo({ href = "/", compact = false }: LogoProps) {
         alignItems="center"
         justifyContent="center"
         borderRadius="12px"
-        bg="var(--inverse)"
-        boxShadow="5px 5px 0 #f1b9ac"
+        bg="#276749"
+        boxShadow="5px 5px 0 #e9c85d"
         transition="transform 180ms ease"
         _hover={{ transform: "rotate(-3deg) translateY(-1px)" }}
       >
@@ -42,7 +42,7 @@ export function Logo({ href = "/", compact = false }: LogoProps) {
             strokeWidth="1.55"
             strokeLinejoin="round"
           />
-          <path d="M12 7.35V19.1" stroke="#ff8066" strokeWidth="1.55" />
+          <path d="M12 7.35V19.1" stroke="#ef806b" strokeWidth="1.55" />
         </svg>
       </Box>
       <Text
@@ -55,7 +55,7 @@ export function Logo({ href = "/", compact = false }: LogoProps) {
         Book
         <Mark
           bg="transparent"
-          color="#b53d57"
+          color="#d4a72c"
           fontStyle="italic"
           fontWeight="600"
           position="relative"
@@ -67,7 +67,7 @@ export function Logo({ href = "/", compact = false }: LogoProps) {
             bottom: "-3px",
             height: "2px",
             borderRadius: "full",
-            bg: "#ff8066",
+            bg: "#ef806b",
             transform: "rotate(-2deg)",
           }}
         >

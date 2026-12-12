@@ -18,6 +18,8 @@ public sealed record BookTitle(
     string Language,
     int PublicationYear,
     string CoverColor,
+    string CoverImage,
+    string Summary,
     int ActiveListingCount);
 
 public sealed record Listing(

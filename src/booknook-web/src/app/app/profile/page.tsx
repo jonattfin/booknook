@@ -23,7 +23,10 @@ export default function ProfilePage() {
         <Text mb={2} fontWeight="bold">Email</Text><Input defaultValue={me.email} mb={4} />
         <Text mb={2} fontWeight="bold">Storefront name</Text><Input defaultValue={me.storefrontName} mb={5} />
         {saved && <Text mb={4} color="green.600" fontWeight="bold">Profile saved.</Text>}
-        <Button colorPalette="teal" onClick={() => setSaved(true)}>Save changes</Button>
+        <Button variant="outline" aria-label="Save changes" onClick={() => setSaved(true)}>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 3h12l2 2v16H5V3z" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" /><path d="M8 3v6h8V3M8 21v-7h8v7" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" /></svg>
+          Save
+        </Button>
       </Box>
     </>
   );

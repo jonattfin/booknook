@@ -17,7 +17,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "BookNook",
-  description: "Buy and sell used books with clear condition, price, and shipping.",
+  description: "Comunitatea romaneasca pentru schimbul si vanzarea cartilor.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -27,7 +27,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <Providers>
           <Flex minH="100vh" direction="column" bg="var(--background)" color="var(--foreground)">
             <Box flex="1">
-              <Container maxW="1450px" minH="100vh" px={{ base: 4, md: 6 }} mx="auto">
+              <Container maxW="1450px" px={{ base: 4, md: 6 }} mx="auto">
                 {children}
               </Container>
             </Box>

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Box, Button, Container, Heading, Input, Text } from "@chakra-ui/react";
+import { Box, Button, Container, Heading, Input, NativeSelect, Text } from "@chakra-ui/react";
 
 export default function OnboardingPage() {
   return (
@@ -11,14 +11,23 @@ export default function OnboardingPage() {
         <Text mb={2} fontWeight="bold">Display name</Text>
         <Input defaultValue="Jamie Rivera" mb={5} />
         <Text mb={2} fontWeight="bold">Country</Text>
-        <select style={{ width: "100%", height: "48px", padding: "0 12px", border: "1px solid var(--line)", borderRadius: "12px", background: "var(--panel)", color: "var(--foreground)", marginBottom: "20px" }}>
-          <option>United States</option>
-          <option>Canada</option>
-        </select>
+        <NativeSelect.Root mb={5}>
+          <NativeSelect.Field h="48px" borderRadius="12px">
+            <option>United States</option>
+            <option>Canada</option>
+            <option>Romania</option>
+          </NativeSelect.Field>
+        </NativeSelect.Root>
         <Text mb={5} fontSize="sm" color="fg.muted">Listing and marketplace rules require accurate condition descriptions and timely fulfillment.</Text>
         <Box display="flex" gap={3} flexWrap="wrap">
-          <Button asChild colorPalette="teal"><Link href="/search">Finish setup</Link></Button>
-          <Button asChild variant="outline"><Link href="/app/seller/listings/new">Sell my first book</Link></Button>
+          <Button asChild variant="outline" aria-label="Finish setup"><Link href="/search">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12l4 4L19 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
+            Finish
+          </Link></Button>
+          <Button asChild variant="outline" aria-label="Sell my first book"><Link href="/app/seller/listings/new">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
+            Add book
+          </Link></Button>
         </Box>
       </Box>
     </Container>
