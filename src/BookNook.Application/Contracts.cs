@@ -37,14 +37,23 @@ public sealed record LoginInput(string Username, string Password);
 
 public sealed record Member(string Id, string Name, string Email, string Role, string Status,
     string StorefrontName, int SalesCount, int PurchaseCount, decimal Rating, string AvatarUrl,
-    string Location, string Bio);
+    string Location, string Bio)
+{
+    public Member() : this(string.Empty, string.Empty, string.Empty, string.Empty, string.Empty,
+        string.Empty, 0, 0, 0m, string.Empty, string.Empty, string.Empty) { }
+}
 public sealed record BookTitle(string Id, string Isbn, string Title, IReadOnlyList<string> Authors,
     string Publisher, string Language, int PublicationYear, string CoverColor, string CoverImage,
     string Summary, int ActiveListingCount);
 public sealed record Listing(string Id, string TitleId, string SellerId, string Format,
     string Condition, string Status, string Description, IReadOnlyList<string> Defects,
     int PriceMinor, string Currency, decimal ShippingMinor, int ImageCount,
-    IReadOnlyList<string> ImageUrls, string CreatedAt);
+    IReadOnlyList<string> ImageUrls, string CreatedAt)
+{
+    public Listing() : this(string.Empty, string.Empty, string.Empty, string.Empty, string.Empty,
+        string.Empty, string.Empty, Array.Empty<string>(), 0, string.Empty, 0m, 0,
+        Array.Empty<string>(), string.Empty) { }
+}
 public sealed record Order(string Id, string BuyerId, string SellerId, string ListingId,
     string ListingTitleSnapshot, int ItemSubtotalMinor, int ShippingMinor, int TotalMinor,
     string Currency, string Status, string PaymentReference, string TrackingNumber,

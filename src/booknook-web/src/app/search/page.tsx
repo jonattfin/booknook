@@ -18,12 +18,13 @@ export default function SearchPage() {
     ro: { title: "Caută cărți second-hand", description: "Compară starea, prețul și evaluările vânzătorilor.", placeholder: "Titlu, autor sau ISBN", search: "Caută", previous: "Anterior", next: "Următor" },
   }[locale];
   const [query, setQuery] = useState("");
-  const [offset, setOffset] = useState(0);
+  const [after, setAfter] = useState<string | undefined>(undefined);
+  const [currentPage, setCurrentPage] = useState(1);
   const [results, setResults] = useState<ListingSearchPage>({ items: [], totalCount: 0, limit: 8, offset: 0, hasNextPage: false });
   const [titles, setTitles] = useState<Record<string, { coverColor: string; coverImage: string; title: string; summary: string }>>({});
   const limit = 8;
   useEffect(() => {
-    graphqlRepository.searchListings({ query, limit, offset })
+    graphqlRepository.searchListings({ query, limit, after })
       .then((page) => {
         setResults(page);
         page.items.forEach((listing) => {
@@ -32,9 +33,8 @@ export default function SearchPage() {
           });
         });
       })
-      .catch(() => setResults({ items: [], totalCount: 0, limit, offset, hasNextPage: false }));
-  }, [query, offset]);
-  const currentPage = Math.floor(offset / limit) + 1;
+      .catch(() => setResults({ items: [], totalCount: 0, limit, offset: 0, hasNextPage: false }));
+  }, [query, after]);
   const pageCount = Math.ceil(results.totalCount / limit);
 
   return (
@@ -43,14 +43,14 @@ export default function SearchPage() {
       <PageHeader title={copy.title} description={copy.description} />
       <Flex
         as="form"
-        onSubmit={(event) => { event.preventDefault(); setOffset(0); }}
+        onSubmit={(event) => { event.preventDefault(); setAfter(undefined); setCurrentPage(1); }}
         maxW="760px"
         gap={3}
         mb={8}
       >
         <Input
           value={query}
-          onChange={(event) => { setQuery(event.target.value); setOffset(0); }}
+          onChange={(event) => { setQuery(event.target.value); setAfter(undefined); setCurrentPage(1); }}
           placeholder={copy.placeholder}
           h="48px"
           flex="1"
@@ -81,12 +81,12 @@ export default function SearchPage() {
         })}
       </SimpleGrid>
       <Flex mt={8} justify="space-between" align="center">
-        <Button variant="outline" aria-label="Previous page" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - limit))}>
+        <Button variant="outline" aria-label="Previous page" disabled={currentPage === 1} onClick={() => { setAfter(undefined); setCurrentPage(1); }}>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M15 18l-6-6 6-6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
           {copy.previous}
         </Button>
         <Text color="var(--muted)" fontSize="sm">Page {currentPage} of {pageCount || 1}</Text>
-        <Button variant="outline" aria-label="Next page" disabled={!results.hasNextPage} onClick={() => setOffset(offset + limit)}>
+        <Button variant="outline" aria-label="Next page" disabled={!results.hasNextPage} onClick={() => { if (results.endCursor) { setAfter(results.endCursor); setCurrentPage((page) => page + 1); } }}>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M9 18l6-6-6-6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
           {copy.next}
         </Button>

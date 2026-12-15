@@ -33,6 +33,9 @@ builder.Services
     .AddQueryType<Query>()
     .AddTypeExtension<MemberQueries>()
     .AddTypeExtension<MarketplaceQueries>()
+    .AddFiltering()
+    .AddSorting()
+    .AddProjections()
     .AddMutationType<Mutation>();
 
 var app = builder.Build();

@@ -69,19 +69,22 @@ export const graphqlRepository = {
     const data = await graphql<{ member: Member | null }>(`query($id: String!) { member(id: $id) { id name email role status storefrontName salesCount purchaseCount rating avatarUrl location bio } }`, { id });
     return data.member;
   },
-  async getMembers(input: { limit?: number; offset?: number } = {}) {
-    const data = await graphql<{ members: { items: Member[]; totalCount: number; limit: number; offset: number; hasNextPage: boolean } }>(
-      `query($input: MembersInput) { members(input: $input) { items { id name email role status storefrontName salesCount purchaseCount rating avatarUrl location bio } totalCount limit offset hasNextPage } }`,
-      { input },
+  async getMembers(input: { limit?: number; after?: string } = {}) {
+    const limit = input.limit ?? 20;
+    const data = await graphql<{ members: { nodes: Member[]; totalCount: number; pageInfo: { hasNextPage: boolean; endCursor: string } } }>(
+      `query($first: Int!, $after: String) { members(first: $first, after: $after) { nodes { id name email role status storefrontName salesCount purchaseCount rating avatarUrl location bio } totalCount pageInfo { hasNextPage endCursor } } }`,
+      { first: limit, after: input.after ?? null },
     );
-    return data.members;
+    return { items: data.members.nodes, totalCount: data.members.totalCount, limit, offset: 0, hasNextPage: data.members.pageInfo.hasNextPage, endCursor: data.members.pageInfo.endCursor };
   },
-  async searchListings(input: { query?: string; condition?: string; format?: string; limit?: number; offset?: number } = {}): Promise<ListingSearchPage> {
-    const data = await graphql<{ searchListings: ListingSearchPage }>(
-      `query($input: SearchListingsInput) { searchListings(input: $input) { items { id titleId sellerId format condition status description defects priceMinor currency shippingMinor imageCount imageUrls createdAt } totalCount limit offset hasNextPage } }`,
-      { input },
+  async searchListings(input: { query?: string; condition?: string; format?: string; limit?: number; offset?: number; after?: string } = {}): Promise<ListingSearchPage> {
+    const limit = input.limit ?? 20;
+    const offset = input.offset ?? 0;
+    const data = await graphql<{ searchListings: { nodes: Listing[]; totalCount: number; pageInfo: { hasNextPage: boolean; endCursor: string } } }>(
+      `query($input: SearchListingsInput, $first: Int!, $after: String) { searchListings(input: $input, first: $first, after: $after) { nodes { id titleId sellerId format condition status description defects priceMinor currency shippingMinor imageCount imageUrls createdAt } totalCount pageInfo { hasNextPage endCursor } } }`,
+      { input: { query: input.query, condition: input.condition, format: input.format }, first: limit, after: input.after ?? null },
     );
-    return data.searchListings;
+    return { items: data.searchListings.nodes, totalCount: data.searchListings.totalCount, limit, offset, hasNextPage: data.searchListings.pageInfo.hasNextPage, endCursor: data.searchListings.pageInfo.endCursor };
   },
   async getListing(id: string): Promise<Listing | null> {
     const data = await graphql<{ listing: Listing | null }>(`query($id: String!) { listing(id: $id) { id titleId sellerId format condition status description defects priceMinor currency shippingMinor imageCount imageUrls createdAt } }`, { id });
@@ -94,12 +97,14 @@ export const graphqlRepository = {
     );
     return data.title;
   },
-  async getMemberListings(memberId: string, input: { limit?: number; offset?: number } = {}): Promise<ListingSearchPage> {
-    const data = await graphql<{ memberListings: ListingSearchPage }>(
-      `query($input: MemberListingsInput!) { memberListings(input: $input) { items { id titleId sellerId format condition status description defects priceMinor currency shippingMinor imageCount imageUrls createdAt } totalCount limit offset hasNextPage } }`,
-      { input: { memberId, ...input } },
+  async getMemberListings(memberId: string, input: { limit?: number; offset?: number; after?: string } = {}): Promise<ListingSearchPage> {
+    const limit = input.limit ?? 12;
+    const offset = input.offset ?? 0;
+    const data = await graphql<{ memberListings: { nodes: Listing[]; totalCount: number; pageInfo: { hasNextPage: boolean; endCursor: string } } }>(
+      `query($memberId: String!, $first: Int!, $after: String) { memberListings(memberId: $memberId, first: $first, after: $after) { nodes { id titleId sellerId format condition status description defects priceMinor currency shippingMinor imageCount imageUrls createdAt } totalCount pageInfo { hasNextPage endCursor } } }`,
+      { memberId, first: limit, after: input.after ?? null },
     );
-    return data.memberListings;
+    return { items: data.memberListings.nodes, totalCount: data.memberListings.totalCount, limit, offset, hasNextPage: data.memberListings.pageInfo.hasNextPage, endCursor: data.memberListings.pageInfo.endCursor };
   },
   async getMyListings(): Promise<Listing[]> {
     const data = await graphql<{ myListings: Listing[] }>(`query { myListings { id titleId sellerId format condition status description defects priceMinor currency shippingMinor imageCount imageUrls createdAt } }`);
