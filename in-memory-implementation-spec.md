@@ -12,9 +12,17 @@ The API owns marketplace data for this phase. The frontend must not use mock
 repositories, browser-derived catalog data, or localStorage as the source of
 truth.
 
-EF Core entities may be replaced or extended, but they must continue to live
-behind `IRepository<TEntity>` and `IUnitOfWork`. GraphQL resolvers use
-`BookNookStore`; they must not read `DbContext` directly.
+EF Core entities may be replaced or extended. The `BookNookDbContext` is the
+unit of work and query context. GraphQL resolvers send MediatR queries and
+commands; handlers own the application behavior and must not expose `DbContext`
+to GraphQL.
+Mutations that change persisted state implement `ITransactionalCommand`.
+`TransactionBehavior` establishes a transaction for relational providers.
+It performs the one final `SaveChangesAsync` for transactional commands.
+Protected requests implement `IAuthorizableRequest`. Authorization checks
+seller/buyer ownership and admin role before handler execution.
+Application handlers and pipeline behaviors must not depend on GraphQL types;
+the API owns GraphQL error mapping.
 
 ## Required in-memory entities
 
@@ -54,7 +62,7 @@ The frontend consumes GraphQL for:
 
 Mutation inputs are object types. The current member is resolved by the API
 identity abstraction. The prototype may initially map to `member-1`, but that
-mapping must remain isolated in `BookNookStore`.
+mapping must remain isolated in `ICurrentMemberContext`.
 
 ## Cart rules
 
@@ -124,7 +132,8 @@ architecture requirement.
 Later migration:
 
 1. Replace `UseInMemoryDatabase` with `UseNpgsql`.
-2. Change scoped/singleton lifetime for `DbContext`, `IUnitOfWork`, and store.
+2. Change the scoped/singleton lifetime for `DbContext`, the MediatR handlers,
+   and the current-member context.
 3. Add navigation properties and production EF configuration.
 4. Generate and review an Initial EF migration.
 5. Replace seed startup behavior with an environment-controlled seed/migration

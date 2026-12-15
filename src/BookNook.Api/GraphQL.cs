@@ -1,163 +1,131 @@
+using BookNook.Application;
 using HotChocolate.Types;
+using MediatR;
 
 [ExtendObjectType(OperationTypeNames.Query)]
 public sealed class MemberQueries
 {
     [GraphQLName("me")]
-    public Member Me(BookNookStore store, CancellationToken cancellationToken) =>
-        store.GetMe(cancellationToken);
-
+    public Task<Member> Me(ISender sender, CancellationToken ct) =>
+        sender.Send(new GetMeQuery(), ct);
     [GraphQLName("myLibrary")]
-    public Library MyLibrary(BookNookStore store, CancellationToken cancellationToken) =>
-        store.GetMyLibrary(cancellationToken);
-
+    public Task<Library> MyLibrary(ISender sender, CancellationToken ct) =>
+        sender.Send(new GetMyLibraryQuery(), ct);
     [GraphQLName("memberLibrary")]
-    public Library MemberLibrary(string id, BookNookStore store, CancellationToken cancellationToken) =>
-        store.GetMemberLibrary(id, cancellationToken);
-
+    public Task<Library> MemberLibrary(string id, ISender sender, CancellationToken ct) =>
+        sender.Send(new GetMemberLibraryQuery(id), ct);
     [GraphQLName("member")]
-    public Member? Member(string id, BookNookStore store, CancellationToken cancellationToken) =>
-        store.GetMember(id, cancellationToken);
-
+    public Task<Member?> Member(string id, ISender sender, CancellationToken ct) =>
+        sender.Send(new GetMemberQuery(id), ct);
     [GraphQLName("members")]
-    public MemberPage Members(MembersInput? input, BookNookStore store, CancellationToken cancellationToken) =>
-        store.GetMembers(input, cancellationToken);
+    public Task<MemberPage> Members(MembersInput? input, ISender sender, CancellationToken ct) =>
+        sender.Send(new GetMembersQuery(input), ct);
 }
 
 [ExtendObjectType(OperationTypeNames.Query)]
 public sealed class MarketplaceQueries
 {
     [GraphQLName("listing")]
-    public Listing? Listing(string id, BookNookStore store, CancellationToken cancellationToken) =>
-        store.GetListing(id, cancellationToken);
-
+    public Task<Listing?> Listing(string id, ISender sender, CancellationToken ct) =>
+        sender.Send(new GetListingQuery(id), ct);
     [GraphQLName("title")]
-    public BookTitle? Title(string id, BookNookStore store, CancellationToken cancellationToken) =>
-        store.GetTitle(id, cancellationToken);
-
+    public Task<BookTitle?> Title(string id, ISender sender, CancellationToken ct) =>
+        sender.Send(new GetTitleQuery(id), ct);
     [GraphQLName("searchListings")]
-    public ListingSearchPage SearchListings(SearchListingsInput? input, BookNookStore store, CancellationToken cancellationToken) =>
-        store.SearchListings(input, cancellationToken);
-
+    public Task<ListingSearchPage> SearchListings(SearchListingsInput? input, ISender sender, CancellationToken ct) =>
+        sender.Send(new SearchListingsQuery(input), ct);
     [GraphQLName("myListings")]
-    public IReadOnlyList<Listing> MyListings(BookNookStore store, CancellationToken cancellationToken) =>
-        store.GetMyListings(cancellationToken);
-
+    public Task<IReadOnlyList<Listing>> MyListings(ISender sender, CancellationToken ct) =>
+        sender.Send(new GetMyListingsQuery(), ct);
     [GraphQLName("memberListings")]
-    public ListingSearchPage MemberListings(MemberListingsInput input, BookNookStore store, CancellationToken cancellationToken) =>
-        store.GetMemberListings(input, cancellationToken);
-
+    public Task<ListingSearchPage> MemberListings(MemberListingsInput input, ISender sender, CancellationToken ct) =>
+        sender.Send(new GetMemberListingsQuery(input), ct);
     [GraphQLName("myFavorites")]
-    public IReadOnlyList<Listing> MyFavorites(BookNookStore store, CancellationToken cancellationToken) =>
-        store.GetMyFavorites(cancellationToken);
-
+    public Task<IReadOnlyList<Listing>> MyFavorites(ISender sender, CancellationToken ct) =>
+        sender.Send(new GetMyFavoritesQuery(), ct);
     [GraphQLName("cart")]
-    public Cart Cart(BookNookStore store, CancellationToken cancellationToken) =>
-        store.GetCart(cancellationToken);
-
+    public Task<Cart> Cart(ISender sender, CancellationToken ct) =>
+        sender.Send(new GetCartQuery(), ct);
     [GraphQLName("myOrders")]
-    public IReadOnlyList<Order> MyOrders(BookNookStore store, CancellationToken cancellationToken) =>
-        store.GetMyOrders(cancellationToken);
-
+    public Task<IReadOnlyList<Order>> MyOrders(ISender sender, CancellationToken ct) =>
+        sender.Send(new GetMyOrdersQuery(), ct);
     [GraphQLName("sellerOrders")]
-    public IReadOnlyList<Order> SellerOrders(BookNookStore store, CancellationToken cancellationToken) =>
-        store.GetSellerOrders(cancellationToken);
-
+    public Task<IReadOnlyList<Order>> SellerOrders(ISender sender, CancellationToken ct) =>
+        sender.Send(new GetSellerOrdersQuery(), ct);
     [GraphQLName("dispute")]
-    public Dispute? Dispute(string id, BookNookStore store, CancellationToken cancellationToken) =>
-        store.GetDispute(id, cancellationToken);
-
+    public Task<Dispute?> Dispute(string id, ISender sender, CancellationToken ct) =>
+        sender.Send(new GetDisputeQuery(id), ct);
     [GraphQLName("adminMetrics")]
-    public IReadOnlyList<MarketplaceMetric> AdminMetrics(BookNookStore store, CancellationToken cancellationToken) =>
-        store.GetAdminMetrics(cancellationToken);
-
+    public Task<IReadOnlyList<MarketplaceMetric>> AdminMetrics(ISender sender, CancellationToken ct) =>
+        sender.Send(new GetAdminMetricsQuery(), ct);
     [GraphQLName("notifications")]
-    public IReadOnlyList<Notification> Notifications(BookNookStore store, CancellationToken cancellationToken) =>
-        store.GetNotifications(cancellationToken);
+    public Task<IReadOnlyList<Notification>> Notifications(ISender sender, CancellationToken ct) =>
+        sender.Send(new GetNotificationsQuery(), ct);
 }
 
 public sealed class Mutation
 {
     [GraphQLName("register")]
-    public AuthPayload Register(RegisterInput input, BookNookStore store, CancellationToken cancellationToken) =>
-        store.Register(input, cancellationToken);
-
+    public Task<AuthPayload> Register(RegisterInput input, ISender sender, CancellationToken ct) =>
+        sender.Send(new RegisterCommand(input), ct);
     [GraphQLName("login")]
-    public AuthPayload Login(LoginInput input, BookNookStore store, CancellationToken cancellationToken) =>
-        store.Login(input, cancellationToken);
-
+    public Task<AuthPayload> Login(LoginInput input, ISender sender, CancellationToken ct) =>
+        sender.Send(new LoginCommand(input), ct);
     [GraphQLName("logout")]
-    public bool Logout(BookNookStore store, CancellationToken cancellationToken) =>
-        store.Logout(cancellationToken);
-
+    public Task<bool> Logout(ISender sender, CancellationToken ct) =>
+        sender.Send(new LogoutCommand(), ct);
     [GraphQLName("followMember")]
-    public Member FollowMember(FollowMemberInput input, BookNookStore store, CancellationToken cancellationToken) =>
-        store.FollowMember(input, cancellationToken);
-
+    public Task<Member> FollowMember(FollowMemberInput input, ISender sender, CancellationToken ct) =>
+        sender.Send(new FollowMemberCommand(input), ct);
     [GraphQLName("unfollowMember")]
-    public Member UnfollowMember(FollowMemberInput input, BookNookStore store, CancellationToken cancellationToken) =>
-        store.UnfollowMember(input, cancellationToken);
-
+    public Task<Member> UnfollowMember(FollowMemberInput input, ISender sender, CancellationToken ct) =>
+        sender.Send(new UnfollowMemberCommand(input), ct);
     [GraphQLName("addFavorite")]
-    public Listing AddFavorite(AddFavoriteInput input, BookNookStore store, CancellationToken cancellationToken) =>
-        store.AddFavorite(input, cancellationToken);
-
+    public Task<Listing> AddFavorite(AddFavoriteInput input, ISender sender, CancellationToken ct) =>
+        sender.Send(new AddFavoriteCommand(input), ct);
     [GraphQLName("removeFavorite")]
-    public Listing RemoveFavorite(RemoveFavoriteInput input, BookNookStore store, CancellationToken cancellationToken) =>
-        store.RemoveFavorite(input, cancellationToken);
-
+    public Task<Listing> RemoveFavorite(RemoveFavoriteInput input, ISender sender, CancellationToken ct) =>
+        sender.Send(new RemoveFavoriteCommand(input), ct);
     [GraphQLName("addToCart")]
-    public Cart AddToCart(AddToCartInput input, BookNookStore store, CancellationToken cancellationToken) =>
-        store.AddToCart(input, cancellationToken);
-
+    public Task<Cart> AddToCart(AddToCartInput input, ISender sender, CancellationToken ct) =>
+        sender.Send(new AddToCartCommand(input), ct);
     [GraphQLName("removeFromCart")]
-    public Cart RemoveFromCart(RemoveFromCartInput input, BookNookStore store, CancellationToken cancellationToken) =>
-        store.RemoveFromCart(input, cancellationToken);
-
+    public Task<Cart> RemoveFromCart(RemoveFromCartInput input, ISender sender, CancellationToken ct) =>
+        sender.Send(new RemoveFromCartCommand(input), ct);
     [GraphQLName("clearCart")]
-    public Cart ClearCart(BookNookStore store, CancellationToken cancellationToken) =>
-        store.ClearCart(cancellationToken);
+    public Task<Cart> ClearCart(ISender sender, CancellationToken ct) =>
+        sender.Send(new ClearCartCommand(), ct);
     [GraphQLName("createListing")]
-    public Listing CreateListing(CreateListingInput input, BookNookStore store, CancellationToken cancellationToken) =>
-        store.CreateListing(input, cancellationToken);
-
+    public Task<Listing> CreateListing(CreateListingInput input, ISender sender, CancellationToken ct) =>
+        sender.Send(new CreateListingCommand(input), ct);
     [GraphQLName("updateListing")]
-    public Listing UpdateListing(UpdateListingInput input, BookNookStore store, CancellationToken cancellationToken) =>
-        store.UpdateListing(input, cancellationToken);
-
+    public Task<Listing> UpdateListing(UpdateListingInput input, ISender sender, CancellationToken ct) =>
+        sender.Send(new UpdateListingCommand(input), ct);
     [GraphQLName("publishListing")]
-    public Listing PublishListing(ListingIdInput input, BookNookStore store, CancellationToken cancellationToken) =>
-        store.PublishListing(input, cancellationToken);
-
+    public Task<Listing> PublishListing(ListingIdInput input, ISender sender, CancellationToken ct) =>
+        sender.Send(new PublishListingCommand(input), ct);
     [GraphQLName("removeListing")]
-    public Listing RemoveListing(ListingIdInput input, BookNookStore store, CancellationToken cancellationToken) =>
-        store.RemoveListing(input, cancellationToken);
-
+    public Task<Listing> RemoveListing(ListingIdInput input, ISender sender, CancellationToken ct) =>
+        sender.Send(new RemoveListingCommand(input), ct);
     [GraphQLName("createCheckout")]
-    public Order CreateCheckout(CreateCheckoutInput input, BookNookStore store, CancellationToken cancellationToken) =>
-        store.CreateCheckout(input, cancellationToken);
-
+    public Task<Order> CreateCheckout(CreateCheckoutInput input, ISender sender, CancellationToken ct) =>
+        sender.Send(new CreateCheckoutCommand(input), ct);
     [GraphQLName("markOrderShipped")]
-    public Order MarkOrderShipped(MarkOrderShippedInput input, BookNookStore store, CancellationToken cancellationToken) =>
-        store.MarkOrderShipped(input, cancellationToken);
-
+    public Task<Order> MarkOrderShipped(MarkOrderShippedInput input, ISender sender, CancellationToken ct) =>
+        sender.Send(new MarkOrderShippedCommand(input), ct);
     [GraphQLName("confirmDelivery")]
-    public Order ConfirmDelivery(OrderIdInput input, BookNookStore store, CancellationToken cancellationToken) =>
-        store.ConfirmDelivery(input, cancellationToken);
-
+    public Task<Order> ConfirmDelivery(OrderIdInput input, ISender sender, CancellationToken ct) =>
+        sender.Send(new ConfirmDeliveryCommand(input), ct);
     [GraphQLName("requestReturn")]
-    public Dispute RequestReturn(RequestReturnInput input, BookNookStore store, CancellationToken cancellationToken) =>
-        store.RequestReturn(input, cancellationToken);
-
+    public Task<Dispute> RequestReturn(RequestReturnInput input, ISender sender, CancellationToken ct) =>
+        sender.Send(new RequestReturnCommand(input), ct);
     [GraphQLName("refundOrder")]
-    public Order RefundOrder(RefundOrderInput input, BookNookStore store, CancellationToken cancellationToken) =>
-        store.RefundOrder(input, cancellationToken);
-
+    public Task<Order> RefundOrder(RefundOrderInput input, ISender sender, CancellationToken ct) =>
+        sender.Send(new RefundOrderCommand(input), ct);
     [GraphQLName("updateProfile")]
-    public Member UpdateProfile(UpdateProfileInput input, BookNookStore store, CancellationToken cancellationToken) =>
-        store.UpdateProfile(input, cancellationToken);
-
+    public Task<Member> UpdateProfile(UpdateProfileInput input, ISender sender, CancellationToken ct) =>
+        sender.Send(new UpdateProfileCommand(input), ct);
     [GraphQLName("updateMemberStatus")]
-    public Member UpdateMemberStatus(UpdateMemberStatusInput input, BookNookStore store, CancellationToken cancellationToken) =>
-        store.UpdateMemberStatus(input, cancellationToken);
+    public Task<Member> UpdateMemberStatus(UpdateMemberStatusInput input, ISender sender, CancellationToken ct) =>
+        sender.Send(new UpdateMemberStatusCommand(input), ct);
 }

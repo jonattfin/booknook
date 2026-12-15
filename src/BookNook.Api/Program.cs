@@ -1,5 +1,7 @@
 using BookNook.Domain;
 using BookNook.Infrastructure;
+using BookNook.Application;
+using MediatR;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -7,13 +9,16 @@ builder.AddServiceDefaults();
 
 builder.Services.AddSingleton<BookNookDbContext>(_ =>
     BookNookDbContext.CreateInMemory("BookNook"));
-builder.Services.AddSingleton<IUnitOfWork>(provider =>
-    new EfUnitOfWork(provider.GetRequiredService<BookNookDbContext>()));
 builder.Services.AddHttpContextAccessor();
-builder.Services.AddSingleton<BookNookStore>(provider =>
-    new BookNookStore(
-        provider.GetRequiredService<BookNookDbContext>(),
-        provider.GetRequiredService<Microsoft.AspNetCore.Http.IHttpContextAccessor>()));
+builder.Services.AddSingleton<ICurrentMemberContext, CurrentMemberContext>();
+builder.Services.AddMediatR(configuration =>
+{
+    configuration.RegisterServicesFromAssemblies(
+        typeof(GetMeQuery).Assembly,
+        typeof(BookNookDbContext).Assembly);
+    configuration.AddOpenBehavior(typeof(AuthorizationBehavior<,>));
+    configuration.AddOpenBehavior(typeof(TransactionBehavior<,>));
+});
 builder.Services.AddCors(options =>
 {
     options.AddDefaultPolicy(policy =>
@@ -24,6 +29,7 @@ builder.Services.AddCors(options =>
 
 builder.Services
     .AddGraphQLServer()
+    .AddErrorFilter<ApplicationExceptionErrorFilter>()
     .AddQueryType<Query>()
     .AddTypeExtension<MemberQueries>()
     .AddTypeExtension<MarketplaceQueries>()

@@ -1,115 +1,126 @@
+using BookNook.Application;
+using BookNook.Infrastructure;
+using MediatR;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
+
 namespace BookNook.Api.Tests;
 
-using HotChocolate;
-using BookNook.Infrastructure;
-
-public class BookNookStoreTests
+public class MediatRMarketplaceTests
 {
-    [Fact]
-    public void CanceledRequestDoesNotExecuteStoreOperation()
+    private static (ISender Sender, BookNookDbContext Context, IHttpContextAccessor Accessor) Create()
     {
-        var store = new BookNookStore();
+        var context = BookNookDbContext.CreateInMemory(Guid.NewGuid().ToString());
+        var accessor = new HttpContextAccessor();
+        var services = new ServiceCollection();
+        services.AddSingleton(context);
+        services.AddSingleton<IHttpContextAccessor>(accessor);
+        services.AddSingleton<ICurrentMemberContext, CurrentMemberContext>();
+        services.AddMediatR(configuration =>
+        {
+            configuration.RegisterServicesFromAssemblies(
+                typeof(GetMeQuery).Assembly,
+                typeof(BookNookDbContext).Assembly);
+            configuration.AddOpenBehavior(typeof(AuthorizationBehavior<,>));
+            configuration.AddOpenBehavior(typeof(TransactionBehavior<,>));
+        });
+        var provider = services.BuildServiceProvider();
+        return (provider.GetRequiredService<ISender>(), context, accessor);
+    }
+
+    [Fact]
+    public async Task CanceledRequestDoesNotExecuteHandler()
+    {
+        var (sender, _, _) = Create();
         using var cancellation = new CancellationTokenSource();
         cancellation.Cancel();
-
-        Assert.Throws<OperationCanceledException>(() =>
-            store.SearchListings(new SearchListingsInput(), cancellation.Token));
+        await Assert.ThrowsAsync<OperationCanceledException>(() =>
+            sender.Send(new SearchListingsQuery(new SearchListingsInput()), cancellation.Token));
     }
 
     [Fact]
-    public void StartupSeedsMarketplaceEntities()
+    public async Task StartupSeedsMarketplaceEntities()
     {
-        var store = new BookNookStore();
-
-        Assert.Equal(20, store.Context.Members.Count());
-        Assert.Equal(1000, store.Context.Titles.Count());
-        Assert.Equal(1000, store.Context.Listings.Count());
-        Assert.Equal(2, store.Context.Orders.Count());
+        var (_, context, _) = Create();
+        Assert.Equal(20, context.Members.Count());
+        Assert.Equal(1000, context.Titles.Count());
+        Assert.Equal(1000, context.Listings.Count());
+        Assert.Equal(2, context.Orders.Count());
     }
 
     [Fact]
-    public void SearchListingsFiltersByTitleAndActiveStatus()
+    public async Task SearchListingsFiltersByTitleAndActiveStatus()
     {
-        var store = new BookNookStore();
-
-        var results = store.SearchListings(new SearchListingsInput(Query: "Martian"));
-
+        var (sender, _, _) = Create();
+        var results = await sender.Send(new SearchListingsQuery(new SearchListingsInput(Query: "Martian")));
         Assert.True(results.Items.Count > 0);
         Assert.Contains(results.Items, x => x.Status == "Active");
     }
 
     [Fact]
-    public void CreateAndPublishListingCreatesSellerInventory()
+    public async Task CreateAndPublishListingCreatesSellerInventory()
     {
-        var store = new BookNookStore();
-        var listing = store.CreateListing(new CreateListingInput(
+        var (sender, _, _) = Create();
+        var listing = await sender.Send(new CreateListingCommand(new CreateListingInput(
             "9780307887436", "Clean used book", null, null, null, null,
-            "Paperback", "Good", "Clean used copy", null, 1499, "USD", 499, 2, null));
-
+            "Paperback", "Good", "Clean used copy", null, 1499, "USD", 499, 2, null)));
         Assert.Equal("Draft", listing.Status);
-
-        var published = store.PublishListing(new ListingIdInput(listing.Id));
+        var published = await sender.Send(new PublishListingCommand(new ListingIdInput(listing.Id)));
         Assert.Equal("Active", published.Status);
-        Assert.Contains(store.GetMyListings(), x => x.Id == listing.Id);
+        var myListings = await sender.Send(new GetMyListingsQuery());
+        Assert.Contains(myListings, x => x.Id == listing.Id);
     }
 
     [Fact]
-    public void CheckoutReservesAndSellsListing()
+    public async Task CheckoutReservesAndSellsListing()
     {
-        var store = new BookNookStore();
-
-        var order = store.CreateCheckout(new CreateCheckoutInput(
-            "listing-2", "address-1", "shipping-1", "checkout-test"));
-
+        var (sender, _, _) = Create();
+        var order = await sender.Send(new CreateCheckoutCommand(new CreateCheckoutInput(
+            "listing-2", "address-1", "shipping-1", "checkout-test")));
         Assert.Equal("Paid", order.Status);
-        Assert.Equal("Sold", store.GetListing("listing-2")!.Status);
+        Assert.Equal("Sold", (await sender.Send(new GetListingQuery("listing-2")))!.Status);
         Assert.Equal(order.ItemSubtotalMinor + order.ShippingMinor, order.TotalMinor);
     }
 
     [Fact]
-    public void CartIsServerBackedAndPreventsDuplicates()
+    public async Task CartIsServerBackedAndPreventsDuplicates()
     {
-        var store = new BookNookStore();
-
-        var first = store.AddToCart(new AddToCartInput("listing-2"));
-        var second = store.AddToCart(new AddToCartInput("listing-2"));
-
+        var (sender, _, _) = Create();
+        var first = await sender.Send(new AddToCartCommand(new AddToCartInput("listing-2")));
+        var second = await sender.Send(new AddToCartCommand(new AddToCartInput("listing-2")));
         Assert.Single(second.Items);
         Assert.Equal(first.SubtotalMinor, second.SubtotalMinor);
     }
 
     [Fact]
-    public void SoldListingCannotBeAddedToCart()
+    public async Task SoldListingCannotBeAddedToCart()
     {
-        var store = new BookNookStore();
-        store.CreateCheckout(new CreateCheckoutInput("listing-2", "address-1", "shipping-1", "cart-test"));
-
-        Assert.Throws<GraphQLException>(() => store.AddToCart(new AddToCartInput("listing-2")));
+        var (sender, _, _) = Create();
+        await sender.Send(new CreateCheckoutCommand(new CreateCheckoutInput(
+            "listing-2", "address-1", "shipping-1", "cart-test")));
+        await Assert.ThrowsAsync<BusinessRuleException>(() =>
+            sender.Send(new AddToCartCommand(new AddToCartInput("listing-2"))));
     }
 
     [Fact]
-    public void FollowAndFavoriteMutationsAreIdempotent()
+    public async Task FollowAndFavoriteMutationsAreIdempotent()
     {
-        var store = new BookNookStore();
-
-        var followed = store.FollowMember(new FollowMemberInput("member-2"));
-        var followedAgain = store.FollowMember(new FollowMemberInput("member-2"));
-        var favorite = store.AddFavorite(new AddFavoriteInput("listing-2"));
-        var favoriteAgain = store.AddFavorite(new AddFavoriteInput("listing-2"));
-
+        var (sender, _, _) = Create();
+        var followed = await sender.Send(new FollowMemberCommand(new FollowMemberInput("member-2")));
+        var followedAgain = await sender.Send(new FollowMemberCommand(new FollowMemberInput("member-2")));
+        var favorite = await sender.Send(new AddFavoriteCommand(new AddFavoriteInput("listing-2")));
+        var favoriteAgain = await sender.Send(new AddFavoriteCommand(new AddFavoriteInput("listing-2")));
         Assert.Equal(followed.Id, followedAgain.Id);
-        Assert.Single(store.GetMyFavorites());
+        Assert.Single(await sender.Send(new GetMyFavoritesQuery()));
         Assert.Equal(favorite.Id, favoriteAgain.Id);
     }
 
     [Fact]
-    public void MemberAndMemberListingQueriesArePaginated()
+    public async Task MemberAndMemberListingQueriesArePaginated()
     {
-        var store = new BookNookStore();
-
-        var members = store.GetMembers(new MembersInput(5, 0));
-        var listings = store.GetMemberListings(new MemberListingsInput("member-1", 12, 0));
-
+        var (sender, _, _) = Create();
+        var members = await sender.Send(new GetMembersQuery(new MembersInput(5, 0)));
+        var listings = await sender.Send(new GetMemberListingsQuery(new MemberListingsInput("member-1", 12, 0)));
         Assert.Equal(20, members.TotalCount);
         Assert.Equal(5, members.Items.Count);
         Assert.True(listings.TotalCount > 0);
@@ -117,75 +128,66 @@ public class BookNookStoreTests
     }
 
     [Fact]
-    public void SeededTitlesMapForSearchAndDetailPages()
+    public async Task SeededTitlesMapForSearchAndDetailPages()
     {
-        var store = new BookNookStore();
-
-        Assert.NotNull(store.GetTitle("title-124"));
-        Assert.NotNull(store.GetTitle("title-632"));
+        var (sender, _, _) = Create();
+        Assert.NotNull(await sender.Send(new GetTitleQuery("title-124")));
+        Assert.NotNull(await sender.Send(new GetTitleQuery("title-632")));
     }
 
     [Fact]
-    public void MemberLibraryContainsOnlyMarketplaceListings()
+    public async Task MemberLibraryContainsOnlyMarketplaceListings()
     {
-        var store = new BookNookStore();
-
-        var library = store.GetMemberLibrary("member-1");
-
+        var (sender, _, _) = Create();
+        var library = await sender.Send(new GetMemberLibraryQuery("member-1"));
         Assert.NotEmpty(library.Listings);
         Assert.All(library.Listings, listing => Assert.Equal("member-1", listing.SellerId));
     }
 
     [Fact]
-    public void RegistrationCreatesUserLibraryAndAuthenticatedBookCanBeAdded()
+    public async Task UnauthorizedSellerMutationIsRejectedBeforeHandler()
     {
-        var context = BookNookDbContext.CreateInMemory(Guid.NewGuid().ToString());
-        var accessor = new Microsoft.AspNetCore.Http.HttpContextAccessor();
-        var store = new BookNookStore(context, accessor);
-
-        var auth = store.Register(new RegisterInput(
-            "reader-one",
-            "secret123",
-            "Reader One",
-            "reader.one@example.com"));
-
-        Assert.Equal("Reader One", auth.Member.Name);
-        Assert.Single(context.Libraries.Where(x => x.MemberId == auth.Member.Id));
-
-        accessor.HttpContext = new Microsoft.AspNetCore.Http.DefaultHttpContext();
-        accessor.HttpContext.Request.Headers.Authorization = $"Bearer {auth.Token}";
-
-        var listing = store.CreateListing(new CreateListingInput(
-            "9780000000001",
-            "My First Book",
-            new[] { "Test Author" },
-            "Test Publisher",
-            "English",
-            2026,
-            "Paperback",
-            "Good",
-            "A personal copy",
-            null,
-            1499,
-            "RON",
-            499,
-            2,
-            null));
-
-        Assert.Equal("Draft", listing.Status);
-        Assert.Contains(store.GetMyLibrary().Listings, x => x.Id == listing.Id);
+        var (sender, _, _) = Create();
+        await Assert.ThrowsAsync<ForbiddenException>(() =>
+            sender.Send(new UpdateListingCommand(new UpdateListingInput(
+                "listing-2", "Hardcover", null, null, null, null, null, null))));
     }
 
     [Fact]
-    public void SeededUserCanLoginAndRejectsWrongPassword()
+    public async Task MemberCannotFollowSelf()
     {
-        var store = new BookNookStore();
+        var (sender, _, _) = Create();
+        await Assert.ThrowsAsync<ForbiddenException>(() =>
+            sender.Send(new FollowMemberCommand(new FollowMemberInput("member-1"))));
+    }
 
-        var auth = store.Login(new LoginInput("ana.popescu", "password"));
+    [Fact]
+    public async Task RegistrationCreatesUserLibraryAndAuthenticatedBookCanBeAdded()
+    {
+        var (sender, context, accessor) = Create();
+        var auth = await sender.Send(new RegisterCommand(new RegisterInput(
+            "reader-one", "secret123", "Reader One", "reader.one@example.com")));
+        Assert.Equal("Reader One", auth.Member.Name);
+        Assert.Single(context.Libraries.Where(x => x.MemberId == auth.Member.Id));
+        accessor.HttpContext = new DefaultHttpContext();
+        accessor.HttpContext.Request.Headers.Authorization = $"Bearer {auth.Token}";
+        var listing = await sender.Send(new CreateListingCommand(new CreateListingInput(
+            "9780000000001", "My First Book", new[] { "Test Author" },
+            "Test Publisher", "English", 2026, "Paperback", "Good",
+            "A personal copy", null, 1499, "RON", 499, 2, null)));
+        Assert.Equal("Draft", listing.Status);
+        var library = await sender.Send(new GetMyLibraryQuery());
+        Assert.Contains(library.Listings, x => x.Id == listing.Id);
+    }
 
+    [Fact]
+    public async Task SeededUserCanLoginAndRejectsWrongPassword()
+    {
+        var (sender, _, _) = Create();
+        var auth = await sender.Send(new LoginCommand(new LoginInput("ana.popescu", "password")));
         Assert.Equal("Ana Popescu", auth.Member.Name);
         Assert.Equal("Ana Popescu's library", auth.Library.Name);
-        Assert.Throws<GraphQLException>(() =>
-            store.Login(new LoginInput("ana.popescu", "wrong-password")));
+        await Assert.ThrowsAsync<BusinessRuleException>(() =>
+            sender.Send(new LoginCommand(new LoginInput("ana.popescu", "wrong-password"))));
     }
 }
