@@ -1,6 +1,8 @@
 using BookNook.Application;
 using HotChocolate.Types;
+using HotChocolate.Data;
 using MediatR;
+using System.Text.Json;
 
 [ExtendObjectType(OperationTypeNames.Query)]
 public sealed class MemberQueries
@@ -18,13 +20,28 @@ public sealed class MemberQueries
     public Task<Member?> Member(string id, ISender sender, CancellationToken ct) =>
         sender.Send(new GetMemberQuery(id), ct);
     [GraphQLName("members")]
-    public Task<MemberPage> Members(MembersInput? input, ISender sender, CancellationToken ct) =>
-        sender.Send(new GetMembersQuery(input), ct);
+    [UsePaging(MaxPageSize = 100, IncludeTotalCount = true)]
+    [UseProjection]
+    [UseFiltering]
+    [UseSorting]
+    public IQueryable<Member> Members(BookNook.Infrastructure.BookNookDbContext context) =>
+        context.Members
+            .OrderBy(x => x.Id)
+            .Select(x => new Member(x.Id, x.DisplayName, x.Email, x.Role, x.Status,
+                x.StorefrontName, x.SalesCount, x.PurchaseCount, x.Rating, x.AvatarUrl,
+                x.Location, x.Biography));
 }
 
 [ExtendObjectType(OperationTypeNames.Query)]
 public sealed class MarketplaceQueries
 {
+    private static IReadOnlyList<string> DeserializeList(string json)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return Array.Empty<string>();
+        try { return JsonSerializer.Deserialize<string[]>(json) ?? Array.Empty<string>(); }
+        catch (JsonException) { return Array.Empty<string>(); }
+    }
+
     [GraphQLName("listing")]
     public Task<Listing?> Listing(string id, ISender sender, CancellationToken ct) =>
         sender.Send(new GetListingQuery(id), ct);
@@ -32,14 +49,72 @@ public sealed class MarketplaceQueries
     public Task<BookTitle?> Title(string id, ISender sender, CancellationToken ct) =>
         sender.Send(new GetTitleQuery(id), ct);
     [GraphQLName("searchListings")]
-    public Task<ListingSearchPage> SearchListings(SearchListingsInput? input, ISender sender, CancellationToken ct) =>
-        sender.Send(new SearchListingsQuery(input), ct);
+    [UsePaging(MaxPageSize = 100, IncludeTotalCount = true)]
+    [UseProjection]
+    [UseFiltering]
+    [UseSorting]
+    public IQueryable<Listing> SearchListings(
+        SearchListingsInput? input,
+        BookNook.Infrastructure.BookNookDbContext context)
+    {
+        var search = input ?? new SearchListingsInput();
+        var query = search.Query?.Trim();
+        var listings = context.Listings
+            .Where(x => x.Status == "Active")
+            .AsEnumerable();
+
+        if (!string.IsNullOrWhiteSpace(query))
+            listings = listings.Where(x =>
+            {
+                var title = context.Titles.FirstOrDefault(t => t.Id == x.TitleId);
+                return title != null && (title.Title.Contains(query, StringComparison.OrdinalIgnoreCase)
+                    || title.Isbn.Contains(query, StringComparison.OrdinalIgnoreCase)
+                    || (JsonSerializer.Deserialize<string[]>(title.AuthorsJson)?.Any(a =>
+                        a.Contains(query, StringComparison.OrdinalIgnoreCase)) ?? false));
+            });
+        if (!string.IsNullOrWhiteSpace(search.Condition))
+            listings = listings.Where(x => x.Condition.Equals(search.Condition, StringComparison.OrdinalIgnoreCase));
+        if (!string.IsNullOrWhiteSpace(search.Format))
+            listings = listings.Where(x => x.Format.Equals(search.Format, StringComparison.OrdinalIgnoreCase));
+        if (search.MinPriceMinor.HasValue)
+            listings = listings.Where(x => x.PriceMinor >= search.MinPriceMinor.Value);
+        if (search.MaxPriceMinor.HasValue)
+            listings = listings.Where(x => x.PriceMinor <= search.MaxPriceMinor.Value);
+        if (search.FreeShipping == true)
+            listings = listings.Where(x => x.ShippingMinor == 0);
+
+        listings = search.Sort?.ToLowerInvariant() switch
+        {
+            "priceasc" => listings.OrderBy(x => x.PriceMinor),
+            "pricedesc" => listings.OrderByDescending(x => x.PriceMinor),
+            "newest" => listings.OrderByDescending(x => x.CreatedAt),
+            _ => listings.OrderByDescending(x => x.ImageCount).ThenBy(x => x.PriceMinor)
+        };
+        return listings
+            .Select(x => new Listing(x.Id, x.TitleId, x.SellerId, x.Format, x.Condition,
+                x.Status, x.Description, DeserializeList(x.DefectsJson), x.PriceMinor,
+                x.Currency, x.ShippingMinor, x.ImageCount, DeserializeList(x.ImageUrlsJson),
+                x.CreatedAt))
+            .AsQueryable();
+    }
     [GraphQLName("myListings")]
     public Task<IReadOnlyList<Listing>> MyListings(ISender sender, CancellationToken ct) =>
         sender.Send(new GetMyListingsQuery(), ct);
     [GraphQLName("memberListings")]
-    public Task<ListingSearchPage> MemberListings(MemberListingsInput input, ISender sender, CancellationToken ct) =>
-        sender.Send(new GetMemberListingsQuery(input), ct);
+    [UsePaging(MaxPageSize = 100, IncludeTotalCount = true)]
+    [UseProjection]
+    [UseFiltering]
+    [UseSorting]
+    public IQueryable<Listing> MemberListings(
+        string memberId,
+        BookNook.Infrastructure.BookNookDbContext context)
+        => context.Listings
+            .Where(x => x.SellerId == memberId)
+            .OrderByDescending(x => x.CreatedAt)
+            .Select(x => new Listing(x.Id, x.TitleId, x.SellerId, x.Format, x.Condition,
+                x.Status, x.Description, DeserializeList(x.DefectsJson), x.PriceMinor,
+                x.Currency, x.ShippingMinor, x.ImageCount, DeserializeList(x.ImageUrlsJson),
+                x.CreatedAt));
     [GraphQLName("myFavorites")]
     public Task<IReadOnlyList<Listing>> MyFavorites(ISender sender, CancellationToken ct) =>
         sender.Send(new GetMyFavoritesQuery(), ct);

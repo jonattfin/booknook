@@ -94,6 +94,7 @@ export interface ListingSearchPage {
   limit: number;
   offset: number;
   hasNextPage: boolean;
+  endCursor?: string;
 }
 
 export interface Library {

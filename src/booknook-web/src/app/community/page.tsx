@@ -17,16 +17,17 @@ export default function CommunityPage() {
     fr: { title: "La communauté BookNook", description: "Rencontrez les lecteurs et découvrez leurs livres.", follow: "Suivre", following: "Suivi", favorites: "Livres favoris", previous: "Précédent", next: "Suivant" },
     ro: { title: "Comunitatea BookNook", description: "Cunoaște cititorii și explorează cărțile lor.", follow: "Urmărește", following: "Urmărești", favorites: "Cărți favorite", previous: "Anterior", next: "Următor" },
   }[locale];
-  const [offset, setOffset] = useState(0);
+  const [after, setAfter] = useState<string | undefined>(undefined);
+  const [currentPage, setCurrentPage] = useState(1);
   const [followed, setFollowed] = useState<Record<string, boolean>>({});
-  const [page, setPage] = useState<{ items: Member[]; totalCount: number; limit: number; offset: number; hasNextPage: boolean }>({ items: [], totalCount: 0, limit: 20, offset: 0, hasNextPage: false });
+  const [page, setPage] = useState<{ items: Member[]; totalCount: number; limit: number; offset: number; hasNextPage: boolean; endCursor?: string }>({ items: [], totalCount: 0, limit: 20, offset: 0, hasNextPage: false });
   const [memberLibraryCounts, setMemberLibraryCounts] = useState<Record<string, number>>({});
   const [favoriteListings, setFavoriteListings] = useState<Listing[]>([]);
   const [titles, setTitles] = useState<Record<string, BookTitle>>({});
   const limit = 20;
   useEffect(() => {
-    graphqlRepository.getMembers({ limit, offset }).then(setPage).catch(() => undefined);
-  }, [offset]);
+    graphqlRepository.getMembers({ limit, after }).then(setPage).catch(() => undefined);
+  }, [after]);
   useEffect(() => {
     graphqlRepository.searchListings({ limit: 100 }).then((results) => setFavoriteListings(results.items.slice(0, 3)));
   }, []);
@@ -115,12 +116,12 @@ export default function CommunityPage() {
         })}
       </SimpleGrid>
       <Flex mt={8} justify="space-between" align="center">
-        <Button variant="outline" aria-label="Previous page" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - limit))}>
+        <Button variant="outline" aria-label="Previous page" disabled={currentPage === 1} onClick={() => { setAfter(undefined); setCurrentPage(1); }}>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M15 18l-6-6 6-6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
           {copy.previous}
         </Button>
-        <Text color="var(--muted)" fontSize="sm">Page {Math.floor(offset / limit) + 1} of {pageCount || 1}</Text>
-        <Button variant="outline" aria-label="Next page" disabled={!page.hasNextPage} onClick={() => setOffset(offset + limit)}>
+        <Text color="var(--muted)" fontSize="sm">Page {currentPage} of {pageCount || 1}</Text>
+        <Button variant="outline" aria-label="Next page" disabled={!page.hasNextPage} onClick={() => { if (page.endCursor) { setAfter(page.endCursor); setCurrentPage((value) => value + 1); } }}>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M9 18l6-6-6-6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
           {copy.next}
         </Button>
