@@ -208,8 +208,19 @@ Production values require verified partner reporting.
 ## 15. In-Memory Implementation Phase
 
 For the current implementation, EF Core uses `UseInMemoryDatabase`. The
-provider is an infrastructure choice behind `IRepository<TEntity>`,
-`IUnitOfWork`, and `BookNookStore`.
+`BookNookDbContext` is the unit of work and query context; GraphQL operations
+send MediatR queries and commands to application handlers. Handlers use EF
+Core `DbSet<TEntity>` properties for data access.
+State-changing MediatR commands implement `ITransactionalCommand` and pass
+through `TransactionBehavior`, which starts an EF Core transaction for
+relational providers and lets the in-memory provider continue without a
+database transaction. The behavior saves handler changes once before
+committing the transaction.
+Protected MediatR requests implement `IAuthorizableRequest`.
+`AuthorizationBehavior` runs before transaction handling and checks the
+current member's role or ownership of listings and orders.
+Application and infrastructure code use transport-neutral
+`BookNookException` types. The API maps those exceptions to GraphQL errors.
 
 Frontend operations must use GraphQL rather than frontend fixtures. Browser
 localStorage may only cache UI preference or transient state, never catalog,
